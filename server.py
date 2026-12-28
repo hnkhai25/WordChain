@@ -70,7 +70,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.handle_api(lambda: self.get_events(url))
 
     def get_events(self, url):
-        code = url.path.removeprefix("/api/rooms/")
+        code = url.path[len("/api/rooms/"):]
         since = int(parse_qs(url.query).get("since", ["0"])[0])
         return {"events": rooms.events(code, self.headers.get("X-Token"), since)}
 
@@ -101,10 +101,10 @@ class Handler(SimpleHTTPRequestHandler):
                 raise RoomError(400)
             return {}
         if parts == ["api", "rooms"]:
-            return rooms.create(data.get("name")) | {"links": self.server.links}
+            return dict(rooms.create(data.get("name")), links=self.server.links)
         if len(parts) == 4 and parts[:2] == ["api", "rooms"]:
             if parts[3] == "join":
-                return rooms.join(parts[2], data.get("name")) | {"links": self.server.links}
+                return dict(rooms.join(parts[2], data.get("name")), links=self.server.links)
             if parts[3] == "act":
                 rooms.act(parts[2], data.get("token"), data)
                 return {}
