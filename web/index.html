@@ -13,7 +13,7 @@
   <p id="loading" role="status">Đang tải từ điển…</p>
 
   <form id="setup" hidden autocomplete="off">
-    <fieldset>
+    <fieldset id="letters-field">
       <legend>Hai chữ cái</legend>
       <div class="letters">
         <input id="letter1" class="tile" maxlength="1" aria-label="Chữ cái thứ nhất">
@@ -27,7 +27,8 @@
       <legend>Chế độ</legend>
       <div class="choices">
         <label><input type="radio" name="mode" value="bot" checked><span>Chơi với máy</span></label>
-        <label><input type="radio" name="mode" value="friends"><span>Chơi với bạn bè</span></label>
+        <label><input type="radio" name="mode" value="friends"><span>Bạn bè chung máy</span></label>
+        <label><input type="radio" name="mode" value="online"><span>Bạn bè khác máy</span></label>
       </div>
     </fieldset>
 
@@ -46,8 +47,30 @@
       <button type="button" id="add-player">Thêm người chơi</button>
     </fieldset>
 
+    <fieldset id="online-options" hidden>
+      <legend>Phòng chơi</legend>
+      <label class="field">Tên của bạn <input id="my-name" maxlength="20"></label>
+      <label class="field">Mã phòng (để trống nếu tạo phòng mới) <input id="code" maxlength="4" spellcheck="false" autocapitalize="characters"></label>
+      <p id="room-error" role="alert"></p>
+    </fieldset>
+
     <button class="primary" id="start">Bắt đầu</button>
   </form>
+
+  <section id="lobby" hidden>
+    <h2>Phòng <span id="room-code"></span></h2>
+    <div id="invite"></div>
+    <h2>Người chơi</h2>
+    <ul id="members"></ul>
+    <div id="lobby-letters"></div>
+    <p id="lobby-status" class="note" role="status"></p>
+    <div class="row">
+      <button class="primary" id="room-start">Bắt đầu</button>
+      <button id="room-leave">Rời phòng</button>
+    </div>
+  </section>
+
+  <p id="offline" role="status" hidden>Mất kết nối, đang thử lại…</p>
 
   <section id="play" hidden>
     <div id="board">

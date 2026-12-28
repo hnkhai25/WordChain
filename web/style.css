@@ -44,6 +44,16 @@ input.tile:not([type=radio]), .tile {
 #names .row { margin-bottom: 10px; }
 
 #error { color: var(--error); min-height: 1.5em; margin: 8px 0; }
+.field { display: block; margin-bottom: 14px; }
+.field input { display: block; width: 100%; margin-top: 4px; }
+#code { text-transform: uppercase; }
+#room-error { color: var(--error); margin: 0; }
+#lobby h2:first-child { font-size: 1.7rem; margin-top: 0; }
+#room-code { letter-spacing: .1em; }
+#invite a { color: var(--accent); overflow-wrap: anywhere; }
+#members { padding-left: 1.2em; margin: 0 0 28px; overflow-wrap: anywhere; }
+#offline { color: var(--error); text-align: center; }
+
 /* Bàn chơi ở giữa, thẻ từ của người chơi chia đều hai bên */
 main:has(#play:not([hidden])) { max-width: 1120px; }
 main:has(#play:not([hidden])) h1 { text-align: center; }

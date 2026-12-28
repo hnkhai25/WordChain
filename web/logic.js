@@ -147,9 +147,15 @@ export class Game {
   }
 
   giveUp() {
-    this.current.out = true;
+    this.remove(this.current);
+  }
+
+  // Loại một người, kể cả khi chưa đến lượt (rời phòng).
+  remove(player) {
+    if (this.over || player.out) return;
+    player.out = true;
     if (this.players.filter((p) => !p.out).length <= 1) this.over = true;
-    else this.nextTurn();
+    else if (player === this.current) this.nextTurn();
   }
 
   nextTurn() {

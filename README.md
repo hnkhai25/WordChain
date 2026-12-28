@@ -16,7 +16,8 @@ Your browser opens http://localhost:8000. Press `Ctrl+C` in the terminal to stop
 ## Game modes
 
 - **Against the computer:** the computer knows up to 6 words on Easy, 15 on Medium, and the whole dictionary on Hard.
-- **With friends:** 2 to 6 players take turns on the same computer. The last player left wins.
+- **Friends on one computer:** 2 to 6 players take turns at the same keyboard. The last player left wins.
+- **Friends on different devices:** 2 to 6 players join a room and share one game, each on their own screen.
 
 You can type the two letters yourself or let the game suggest a pair. At the end, the game lists the dictionary words nobody used.
 
@@ -35,23 +36,47 @@ You can type the two letters yourself or let the game suggest a pair. At the end
 3. **Wikipedia:** for anything else, the game searches Vietnamese Wikipedia. If the two syllables appear side by side in an article, the word counts automatically. This check does not understand meaning either, so phrases like *của tôi* (mine) also pass.
 4. **Players:** if Wikipedia has no match or cannot be reached, you can still accept the word with the "Vẫn tính từ này" (count it anyway) button.
 
-Words accepted in steps 3 and 4 are saved to `web/custom-words.txt`. To undo one, delete its line and reload the page.
+Words accepted in steps 3 and 4 are saved to `web/custom-words.txt`. By default only the computer running the server can save them. To undo one, delete its line and reload the page.
 
 Only step 3 needs an internet connection, and it sends the word being checked to Wikipedia. The game still works offline without it.
 
-## Playing from another device
+## Playing on different devices
 
-Run `play-lan.bat` or `python server.py --lan`, then open the address it prints on a device in the same network. Your firewall may block the connection.
+1. On the host computer, run `play-lan.bat` or `python server.py --lan`.
+2. Choose "Bạn bè khác máy" (friends on different devices) and create a room.
+3. Send the link shown in the room to friends on the same network. They only need a browser.
+4. Once everyone has joined, the host picks the letters and starts the game.
 
-Each browser runs its own separate game, so players on different devices cannot join the same one. There is no password, so use this only on a network you trust.
+Reloading the page keeps you in the room. A player who disconnects is removed after about 75 seconds. Rooms live in memory, so stopping the server closes them.
+
+If friends cannot open the link, the firewall on the host computer may be blocking the connection. The game has no password and does not encrypt traffic, so use this only on a network you trust.
+
+## Hosting on a Linux server
+
+This lets everyone on your internal network create and join rooms. The server needs Python 3.9 or later and nothing else.
+
+From Windows, in the game folder:
+
+```
+.\deploy.bat user@server
+```
+
+This copies the game to `~/wordchain` on the server and (re)starts it. Then everyone opens `http://<server-address>:8000`. Restarting closes any open rooms. Without `deploy.bat`, copy the folder yourself and run `sh server.sh start` (also `stop`, `restart`, `status`; output goes to `server.log`).
+
+- **Firewall:** if the server has one enabled, allow the port: `sudo ufw allow 8000/tcp` (Ubuntu) or `sudo firewall-cmd --add-port=8000/tcp --permanent && sudo firewall-cmd --reload` (RHEL, Fedora).
+- **After a reboot:** the game does not start by itself. To make it, add `@reboot sh $HOME/wordchain/server.sh start` with `crontab -e`.
+- **Shared dictionary:** `server.sh` starts the game with `--shared-words`, so words accepted on any device are saved on the server for everyone. There is no password, so anyone on the network can add words. Remove the option in `server.sh` to turn this off.
 
 ## Project files
 
 | Path | Purpose |
 |---|---|
 | `server.py` | Local web server; also saves accepted words |
+| `rooms.py` | Rooms for games across devices |
+| `server.sh`, `deploy.bat` | Run the game on a Linux server |
 | `web/logic.js` | Game rules |
 | `web/app.js` | User interface |
+| `web/room.js` | Browser side of the rooms |
 | `web/wiki.js` | Wikipedia lookup |
 | `web/dictionary.txt` | Main word list; `*` marks common words |
 | `web/custom-words.txt` | Words you have added |
@@ -64,6 +89,7 @@ With a recent version of Node.js (tested on version 22):
 
 ```
 node --test
+python tools/test_rooms.py
 ```
 
 ## Word list sources
