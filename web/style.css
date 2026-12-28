@@ -1,0 +1,77 @@
+:root {
+  --bg: #f3f6f4; --card: #fff; --ink: #17251f; --muted: #55665e;
+  --line: #c3cfc9; --accent: #0b6b4b; --on-accent: #fff; --gold: #f2c14e; --error: #b3261e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101815; --card: #1a2520; --ink: #e8efeb; --muted: #a0b0a8;
+    --line: #3a4a43; --accent: #5fcf9f; --on-accent: #0c1f17; --gold: #f2c14e; --error: #ff9d94;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.5 "Segoe UI", system-ui, sans-serif; }
+main { max-width: 620px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { font-size: 2rem; margin: 0 0 24px; line-height: 1.3; }
+h2 { font-size: 1.15rem; margin: 32px 0 8px; }
+fieldset { border: 0; padding: 0; margin: 0 0 28px; min-width: 0; }
+legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
+button, input { font: inherit; color: inherit; }
+button { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+input:not([type=radio]) { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.note { color: var(--muted); margin: 10px 0 0; min-height: 1.5em; }
+.row { display: flex; gap: 10px; }
+.row input { flex: 1; }
+
+.letters { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+
+input.tile:not([type=radio]), .tile {
+  width: 88px; height: 88px; padding: 0; display: grid; place-items: center; text-align: center;
+  font-size: 3rem; line-height: 1; font-weight: 700; text-transform: uppercase;
+  background: var(--gold); color: #17251f; border: 0; border-radius: 12px;
+}
+
+.choices { display: flex; flex-wrap: wrap; gap: 10px; }
+.choices label { cursor: pointer; }
+.choices input { position: absolute; opacity: 0; }
+.choices span { display: block; padding: 10px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.choices input:checked + span { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+.choices input:focus-visible + span { outline: 3px solid var(--gold); outline-offset: 2px; }
+#names .row { margin-bottom: 10px; }
+
+#error { color: var(--error); min-height: 1.5em; margin: 8px 0; }
+/* Bàn chơi ở giữa, thẻ từ của người chơi chia đều hai bên */
+main:has(#play:not([hidden])) { max-width: 1120px; }
+main:has(#play:not([hidden])) h1 { text-align: center; }
+#play { display: grid; grid-template: "left board right" / minmax(0, 1fr) minmax(0, 480px) minmax(0, 1fr); gap: 32px; align-items: start; }
+#board { grid-area: board; }
+#board .letters, #board > .row { justify-content: center; }
+#turn { display: block; text-align: center; font-weight: 600; margin: 24px 0 8px; overflow-wrap: anywhere; }
+#error { text-align: center; }
+#wiki { margin: 0 0 12px; text-align: center; color: var(--muted); overflow-wrap: anywhere; }
+#wiki strong { color: var(--ink); }
+#wiki a { color: var(--accent); }
+#accept { display: block; margin: 0 auto 16px; }
+#left { grid-area: left; }
+#right { grid-area: right; }
+.side { display: grid; gap: 16px; }
+.player { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.player.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.player.out { opacity: .65; }
+.player.out .name { text-decoration: line-through; }
+.player h2 { display: flex; justify-content: space-between; gap: 12px; font-size: 1rem; margin: 0; }
+.player .name { min-width: 0; overflow-wrap: anywhere; }
+.player ol { list-style: none; padding: 0; margin: 0; }
+.player li { padding: 4px 0; overflow-wrap: anywhere; }
+.player li:first-child { margin-top: 10px; }
+@media (max-width: 900px) {
+  #play { grid-template: "board board" "left right" / minmax(0, 1fr) minmax(0, 1fr); gap: 32px 12px; }
+}
+#verdict { font-size: 1.7rem; margin-top: 0; line-height: 1.3; overflow-wrap: anywhere; }
+#verdict:focus { outline: none; }
+.words { columns: 3 150px; list-style: none; padding: 0; margin: 8px 0 20px; }
+summary { cursor: pointer; font-weight: 600; }

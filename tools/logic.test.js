@@ -1,0 +1,106 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { Game, buildDictionary, candidates, initialsOf, isKnown, parseSyllables, suggestLetters, wordKey } from "../web/logic.js";
+import { findExample } from "../web/wiki.js";
+
+const read = (f) => readFileSync(new URL(`../web/${f}`, import.meta.url), "utf8");
+const dict = buildDictionary(read("tu-dien.txt"), parseSyllables(read("loai-tu.txt")), parseSyllables(read("danh-tu.txt")));
+const two = [{ name: "A" }, { name: "B" }];
+
+test("chữ cái đầu: bỏ dấu thanh, giữ chữ riêng", () => {
+  assert.equal(initialsOf("Đồng Áng"), "đa");
+  assert.equal(initialsOf("ăn uống"), "ău");
+  assert.equal(initialsOf("ổn định"), "ôđ");
+  assert.equal(initialsOf("ổn định".normalize("NFD")), "ôđ");
+});
+
+test("biến thể chính tả là một, khác dấu là khác từ", () => {
+  assert.equal(wordKey("hòa bình"), wordKey("hoà bình"));
+  assert.equal(wordKey("kỹ thuật"), wordKey("kĩ thuật"));
+  assert.notEqual(wordKey("cơ hội"), wordKey("cơ hồi"));
+  assert.notEqual(wordKey("tuy"), wordKey("tui"));
+});
+
+test("kiểm tra từ và lượt chơi", () => {
+  const g = new Game(dict, "ch", two);
+  assert.match(g.play("co hoi"), /Không tìm thấy/);
+  assert.match(g.play("học sinh"), /bắt đầu/);
+  assert.match(g.play("cá"), /2 tiếng/);
+  assert.equal(g.turn, 0);
+  assert.equal(g.play("  Cơ   HỘI "), null);
+  assert.equal(g.turn, 1);
+  assert.match(g.play("cơ hội"), /đã được dùng/);
+  g.giveUp();
+  assert.ok(g.over);
+  assert.deepEqual(g.winners.map((p) => p.name), ["A"]);
+  assert.ok(!g.missed.some((w) => w.text === "cơ hội"));
+});
+
+test("nhiều người: người bí bị bỏ lượt", () => {
+  const g = new Game(dict, "ch", [...two, { name: "C" }]);
+  g.giveUp();
+  assert.equal(g.over, false);
+  g.play("cơ hội");
+  g.play("cá heo");
+  assert.equal(g.current.name, "B");
+});
+
+test("hết từ thì hoà", () => {
+  const g = new Game(buildDictionary("cá heo\ncơ hội"), "ch", two);
+  g.play("cá heo");
+  g.play("cơ hội");
+  assert.ok(g.over && g.exhausted);
+  assert.equal(g.winners.length, 2);
+});
+
+test("máy luôn đánh từ hợp lệ, và cuối cùng cũng bí", () => {
+  for (const [bot, max] of [["easy", 6], ["medium", 15], ["hard", Infinity]]) {
+    const g = new Game(dict, "th", [{ name: "M", bot }, { name: "N", bot }]);
+    let turns = 0;
+    while (!g.over) {
+      const w = g.botWord();
+      if (w) assert.equal(g.play(w), null); else g.giveUp();
+      assert.ok(++turns < 5000);
+    }
+    assert.ok(g.players.every((p) => p.score <= max && p.score > 0));
+  }
+});
+
+test("mọi đề máy ra đều đủ từ", () => {
+  for (let i = 0; i < 1; i += 0.01) {
+    assert.ok(candidates(dict, suggestLetters(dict, "", () => i)).length >= 15);
+  }
+});
+
+test("luật ghép: từ chỉ loại + danh từ", () => {
+  for (const w of ["khúc vải", "con hổ", "quả cam", "miếng thịt", "con gà"]) assert.ok(isKnown(dict, w), w);
+  for (const w of ["khúc đẹp", "vải khúc", "ăn cơm", "con hỗ"]) assert.ok(!isKnown(dict, w), w);
+});
+
+test("người chơi tự chấp nhận từ", () => {
+  const d = buildDictionary("cá heo\ncơ hội");
+  const g = new Game(d, "ch", two);
+  assert.ok(g.isUnknown("cơm hến"));
+  assert.ok(!g.isUnknown("ăn cơm")); // sai chữ cái đầu
+  assert.equal(g.accept("cơm hến"), null);
+  assert.match(g.accept("cơm hến"), /đã được dùng/);
+  assert.match(g.accept("ăn cơm"), /bắt đầu/);
+  assert.ok(!isKnown(d, "ăn cơm"));
+  g.play("cá heo");
+  assert.equal(g.over, false);
+  g.play("cơ hội");
+  assert.ok(g.exhausted);
+  assert.equal(new Game(d, "ch", two).play("cơm hến"), null);
+});
+
+test("câu ví dụ Wikipedia: hai tiếng phải đi liền nhau", () => {
+  assert.deepEqual(findExample("Kế 27: Giả ngu chứ không điên", "giả ngu"),
+    { before: "Kế 27: ", match: "Giả ngu", after: " chứ không điên" });
+  assert.equal(findExample("khu bán hoa quả, thịt cá", "quả thịt"), null);
+  assert.equal(findExample("Toy-Con Bàn phím máy tính", "con bàn"), null);
+  assert.equal(findExample("giả ngủ", "giả ngu"), null);
+  assert.equal(findExample("nền hòa bình", "hoà bình").match, "hòa bình");
+  const long = findExample("chữ ".repeat(50) + "giả ngu" + " chữ".repeat(50), "giả ngu");
+  assert.ok(long.before.length <= 61 && long.before.startsWith("…") && long.after.endsWith("…"));
+});

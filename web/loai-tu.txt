@@ -1,0 +1,19 @@
+# Từ chỉ loại và đơn vị. Từ ghép "từ ở đây + danh từ một tiếng" (danh-tu.txt) được tự động chấp nhận,
+# ví dụ: khúc + vải, con + hổ. Sửa thoải mái, cách nhau bằng dấu cách hoặc xuống dòng.
+
+# Người, con vật, cây cối
+con cái chiếc người thằng đứa ông bà cô chú bác anh chị em gã tên vị cây củ quả trái hoa bông lá hạt hột cành nhánh cọng rễ gốc bụi khóm luống
+
+# Phần, mảnh
+khúc miếng mảnh mẩu lát khoanh cục hòn viên tảng thỏi thanh tấm tờ lá cuốn quyển sợi dải vạt mũi đoạn đốt múi tép vỏ ruột
+
+# Nhóm
+bầy đàn lũ bọn đám đoàn tốp nhóm toán đội cặp đôi bộ dãy hàng loạt chùm nải buồng bó mớ nắm đống chồng xấp tập cuộn búi vốc túm nhúm rổ xâu chuỗi
+
+# Vật chứa, đong đếm
+bát chén tô đĩa cốc ly tách chai lọ hũ vại chum bình ấm nồi chảo thìa muỗng xô chậu thùng hộp hòm gói bao túi giỏ thúng can bịch vỉ tuýp kiện khay mâm giọt ngụm hớp
+cân lạng tấn tạ mét lít sào mẫu
+
+# Vật, công trình, hiện tượng
+căn ngôi toà nhà phòng gian bức pho cỗ khẩu cánh ngọn quả đỉnh dòng con cơn trận làn luồng tia vệt áng đợt vụ cuộc bài câu vở điệu khoản món suất phần mùi vị màu
+vũng vực bãi thửa mảnh khu vùng

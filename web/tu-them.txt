@@ -1,0 +1,4 @@
+# Thêm từ của riêng bạn vào đây: mỗi dòng một từ 2 tiếng, viết thường.
+# Đặt dấu * ở đầu nếu là từ thông dụng (máy cũng sẽ dùng). Lưu dạng UTF-8 rồi tải lại trang.
+# Ví dụ (bỏ dấu # để bật):
+# *con hổ

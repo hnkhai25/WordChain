@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vua Tiếng Việt</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👑</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Vua Tiếng Việt</h1>
+  <p id="loading" role="status">Đang tải từ điển…</p>
+
+  <form id="setup" hidden autocomplete="off">
+    <fieldset>
+      <legend>Hai chữ cái</legend>
+      <div class="letters">
+        <input id="letter1" class="tile" maxlength="1" aria-label="Chữ cái thứ nhất">
+        <input id="letter2" class="tile" maxlength="1" aria-label="Chữ cái thứ hai">
+        <button type="button" id="suggest">Máy đề xuất</button>
+      </div>
+      <p id="count" class="note" role="status"></p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Chế độ</legend>
+      <div class="choices">
+        <label><input type="radio" name="mode" value="bot" checked><span>Chơi với máy</span></label>
+        <label><input type="radio" name="mode" value="friends"><span>Chơi với bạn bè</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset id="bot-options">
+      <legend>Độ khó</legend>
+      <div class="choices">
+        <label><input type="radio" name="level" value="easy"><span>Dễ</span></label>
+        <label><input type="radio" name="level" value="medium" checked><span>Vừa</span></label>
+        <label><input type="radio" name="level" value="hard"><span>Khó</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset id="friend-options" hidden>
+      <legend>Người chơi (lần lượt trên cùng máy)</legend>
+      <div id="names"></div>
+      <button type="button" id="add-player">Thêm người chơi</button>
+    </fieldset>
+
+    <button class="primary" id="start">Bắt đầu</button>
+  </form>
+
+  <section id="play" hidden>
+    <div id="board">
+      <div class="letters"><span class="tile" id="tile1"></span><span class="tile" id="tile2"></span></div>
+      <form id="answer" autocomplete="off">
+        <label for="word" id="turn" aria-live="polite"></label>
+        <div class="row">
+          <input id="word" spellcheck="false" autocapitalize="off">
+          <button class="primary">Gửi</button>
+        </div>
+        <p id="error" role="alert"></p>
+        <p id="wiki" role="status" hidden></p>
+        <button type="button" id="accept" hidden>Vẫn tính từ này</button>
+      </form>
+      <div class="row">
+        <button type="button" id="give-up" form="answer">Bí rồi, chịu thua</button>
+        <button type="button" id="leave">Ván mới</button>
+      </div>
+    </div>
+    <div class="side" id="left"></div>
+    <div class="side" id="right"></div>
+  </section>
+
+  <section id="result" hidden>
+    <h2 id="verdict" tabindex="-1"></h2>
+    <p id="summary"></p>
+    <div class="row">
+      <button class="primary" id="again">Chơi ván mới</button>
+    </div>
+    <h2>Từ bỏ lỡ</h2>
+    <div id="missed"></div>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
