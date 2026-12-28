@@ -16,12 +16,12 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 WEB = Path(__file__).parent / "web"
-EXTRA_WORDS = WEB / "tu-them.txt"
+EXTRA_WORDS = WEB / "custom-words.txt"
 save_lock = threading.Lock()
 
 
 def save_word(word):
-    """Thêm từ vào tu-them.txt. Trả về False nếu từ không hợp lệ."""
+    """Thêm từ vào custom-words.txt. Trả về False nếu từ không hợp lệ."""
     if not isinstance(word, str) or len(word) > 40:
         return False
     parts = unicodedata.normalize("NFC", word).lower().split()

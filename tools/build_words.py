@@ -1,4 +1,4 @@
-"""Tạo web/tu-dien.txt và web/danh-tu.txt từ các từ điển mã nguồn mở. Chỉ cần chạy lại khi muốn cập nhật."""
+"""Tạo web/dictionary.txt và web/nouns.txt từ các từ điển mã nguồn mở. Chỉ cần chạy lại khi muốn cập nhật."""
 import json
 import unicodedata
 from pathlib import Path
@@ -40,11 +40,11 @@ header = [
     "# Tạo bởi tools/build_words.py. Từ có dấu * là từ thông dụng.",
 ]
 body = [("*" if w in common else "") + w for w in words]
-(WEB / "tu-dien.txt").write_text("\n".join(header + body) + "\n", encoding="utf-8", newline="\n")
+(WEB / "dictionary.txt").write_text("\n".join(header + body) + "\n", encoding="utf-8", newline="\n")
 
 # Danh từ một tiếng, chỉ giữ từ có trong cả 3 từ điển để bỏ bớt từ quá lạ
 nouns = sorted({w for w in map(clean, lines(NOUNS)) if w.isalpha() and w == w.lower() and len(uts.get(w, ())) == 3})
 header = ["# Danh từ một tiếng. Nguồn: github.com/winstonleedev/tudien. Tạo bởi tools/build_words.py."]
-(WEB / "danh-tu.txt").write_text("\n".join(header + nouns) + "\n", encoding="utf-8", newline="\n")
+(WEB / "nouns.txt").write_text("\n".join(header + nouns) + "\n", encoding="utf-8", newline="\n")
 print(f"{len(nouns)} nouns")
 print(f"{len(words)} words, {sum(w in common for w in words)} common")

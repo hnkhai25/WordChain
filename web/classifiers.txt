@@ -1,4 +1,4 @@
-# Từ chỉ loại và đơn vị. Từ ghép "từ ở đây + danh từ một tiếng" (danh-tu.txt) được tự động chấp nhận,
+# Từ chỉ loại và đơn vị. Từ ghép "từ ở đây + danh từ một tiếng" (nouns.txt) được tự động chấp nhận,
 # ví dụ: khúc + vải, con + hổ. Sửa thoải mái, cách nhau bằng dấu cách hoặc xuống dòng.
 
 # Người, con vật, cây cối

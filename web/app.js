@@ -163,7 +163,7 @@ async function showUnknown(word) {
   if (id === lookup) $("wiki").replaceChildren(...content);
 }
 
-// Lưu vào tu-them.txt. Server chỉ cho máy chủ lưu, máy khác thì từ có hiệu lực tới khi tải lại trang.
+// Lưu vào custom-words.txt. Server chỉ cho máy chủ lưu, máy khác thì từ có hiệu lực tới khi tải lại trang.
 async function acceptWord() {
   const word = tidy($("word").value);
   playWord(word, true);
@@ -175,7 +175,7 @@ async function acceptWord() {
     });
     if (!res.ok && res.status !== 403) throw new Error(res.status);
   } catch (err) {
-    alert(`Từ “${word}” được tính trong ván này nhưng chưa lưu được vào tu-them.txt.`);
+    alert(`Từ “${word}” được tính trong ván này nhưng chưa lưu được vào custom-words.txt.`);
   }
 }
 
@@ -245,7 +245,7 @@ async function load(file, optional = false) {
 
 try {
   const [main, extra, classifiers, nouns] = await Promise.all([
-    load("tu-dien.txt"), load("tu-them.txt", true), load("loai-tu.txt", true), load("danh-tu.txt", true),
+    load("dictionary.txt"), load("custom-words.txt", true), load("classifiers.txt", true), load("nouns.txt", true),
   ]);
   dict = buildDictionary([main, extra], parseSyllables(classifiers), parseSyllables(nouns));
   addPlayer();
@@ -255,5 +255,5 @@ try {
   document.querySelector("input[name=mode]:checked").onchange();
   show("setup");
 } catch (err) {
-  $("loading").textContent = `Không tải được từ điển (${err.message}). Hãy chạy game bằng ChoiGame.bat.`;
+  $("loading").textContent = `Không tải được từ điển (${err.message}). Hãy chạy game bằng play.bat.`;
 }

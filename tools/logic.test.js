@@ -5,7 +5,7 @@ import { Game, buildDictionary, candidates, initialsOf, isKnown, parseSyllables,
 import { findExample } from "../web/wiki.js";
 
 const read = (f) => readFileSync(new URL(`../web/${f}`, import.meta.url), "utf8");
-const dict = buildDictionary(read("tu-dien.txt"), parseSyllables(read("loai-tu.txt")), parseSyllables(read("danh-tu.txt")));
+const dict = buildDictionary(read("dictionary.txt"), parseSyllables(read("classifiers.txt")), parseSyllables(read("nouns.txt")));
 const two = [{ name: "A" }, { name: "B" }];
 
 test("chữ cái đầu: bỏ dấu thanh, giữ chữ riêng", () => {
