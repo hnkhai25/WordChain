@@ -23,7 +23,7 @@ function show(id) {
 
 const letterOf = (input) => {
   const v = tidy(input.value);
-  return v ? initialsOf(v) : "";
+  return v ? initialsOf(v)[0] : "";
 };
 const chosenLetters = () => letterOf($("letter1")) + letterOf($("letter2"));
 
@@ -364,11 +364,21 @@ async function applyEvent(event) {
 
 $("suggest").onclick = suggest;
 $("add-player").onclick = addPlayer;
+// Mỗi ô đúng một chữ. maxlength không chặn được khi bộ gõ đang ghép chữ nên phải cắt lại ở đây.
+function clampLetter(input) {
+  const letter = letterOf(input).toUpperCase();
+  if (input.value !== letter) input.value = letter;
+  updateCount();
+}
 for (const id of ["letter1", "letter2"]) {
-  $(id).oninput = updateCount;
+  $(id).oninput = (e) => {
+    // Đang ghép ra một chữ (d → đ) thì để yên, đã thành hai chữ ("sê") thì cắt ngay.
+    if (e.isComposing && e.target.value.normalize("NFC").length <= 1) return;
+    clampLetter(e.target);
+  };
+  $(id).addEventListener("compositionend", (e) => clampLetter(e.target));
   $(id).onfocus = (e) => e.target.select();
-  // Bỏ dấu thanh và viết hoa khi rời ô; độ dài đã do maxlength giới hạn.
-  $(id).onblur = (e) => { e.target.value = letterOf(e.target).toUpperCase(); };
+  $(id).onblur = (e) => clampLetter(e.target);
 }
 function updateMode() {
   const mode = selected("mode");
