@@ -15,6 +15,14 @@ function syllableKey(s) {
 
 export const wordKey = (w) => tidy(w).split(" ").map(syllableKey).join(" ");
 
+// Hư từ: ghép với tiếng khác thường không thành từ ("lông không", "của tôi"), nên máy không tự tính.
+// Từ có sẵn trong từ điển ("không khí", "của cải") không bị ảnh hưởng.
+const FUNCTION_WORDS = new Set(
+  ("không chẳng chả chưa đã đang sẽ vẫn cũng còn rất quá lắm của là và hoặc nhưng mà thì " +
+    "nếu vì nên bởi do với các những một này đó kia ấy đều chỉ được bị").split(" ").map(syllableKey));
+
+export const hasFunctionWord = (w) => wordKey(w).split(" ").some((s) => FUNCTION_WORDS.has(s));
+
 // "ăn uống" -> "ău". Bỏ dấu thanh, nhưng Đ/D, Ă/Â/A, Ô/Ơ/O... là các chữ khác nhau.
 export const initialsOf = (w) => tidy(w).split(" ").map((s) => stripTone(s)[0]).join("");
 
@@ -47,7 +55,8 @@ export function buildDictionary(texts, classifiers = new Set(), nouns = new Set(
 export function isKnown(dict, text) {
   const key = wordKey(text);
   const [a, b] = key.split(" ");
-  return dict.words.has(key) || (dict.classifiers.has(a) && dict.nouns.has(b));
+  return dict.words.has(key)
+    || (!hasFunctionWord(text) && dict.classifiers.has(a) && dict.nouns.has(b));
 }
 
 // Thêm từ người chơi tự chấp nhận, để các ván sau cũng nhận.

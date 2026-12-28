@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Game, buildDictionary, candidates, initialsOf, isKnown, parseSyllables, suggestLetters, wordKey } from "../web/logic.js";
-import { hasPhrase } from "../web/wiki.js";
+import { Game, buildDictionary, candidates, hasFunctionWord, initialsOf, isKnown, parseSyllables, suggestLetters, wordKey } from "../web/logic.js";
+import { hasPhrase, isOnWiki } from "../web/wiki.js";
 
 const read = (f) => readFileSync(new URL(`../web/${f}`, import.meta.url), "utf8");
 const dict = buildDictionary(read("dictionary.txt"), parseSyllables(read("classifiers.txt")), parseSyllables(read("nouns.txt")));
@@ -101,4 +101,14 @@ test("Wikipedia: hai tiếng phải đi liền nhau", () => {
   assert.ok(!hasPhrase("khu bán hoa quả, thịt cá", "quả thịt"));
   assert.ok(!hasPhrase("Toy-Con Bàn phím máy tính", "con bàn"));
   assert.ok(!hasPhrase("giả ngủ", "giả ngu"));
+});
+
+test("cụm có hư từ không được tự tính", async () => {
+  for (const w of ["lông không", "của tôi", "là một", "con không"]) {
+    assert.ok(hasFunctionWord(w), w);
+    assert.ok(!isKnown(dict, w), w);
+    assert.equal(await isOnWiki(w), false, w); // trả về ngay, không gọi mạng
+  }
+  for (const w of ["giả ngu", "ham chơi", "cá viên"]) assert.ok(!hasFunctionWord(w), w);
+  assert.ok(isKnown(dict, "không khí"));
 });

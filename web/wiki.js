@@ -1,5 +1,5 @@
 // Kiểm tra từ mà từ điển không có bằng cách tìm trên Wikipedia tiếng Việt.
-import { wordKey } from "./logic.js";
+import { hasFunctionWord, wordKey } from "./logic.js";
 
 // Chỉ nhận khi hai tiếng thật sự đi liền nhau: bỏ "quả, thịt" và "Toy-Con Bàn phím".
 export function hasPhrase(text, word) {
@@ -19,6 +19,7 @@ const cache = new Map();
 
 // Ném lỗi khi mất mạng hay bị giới hạn.
 export async function isOnWiki(word) {
+  if (hasFunctionWord(word)) return false; // để người chơi tự quyết
   const key = wordKey(word);
   if (cache.has(key)) return cache.get(key);
   const params = new URLSearchParams({
