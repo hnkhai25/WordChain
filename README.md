@@ -32,9 +32,10 @@ You can type the two letters yourself or let the game suggest a pair. At the end
 
 1. **Dictionary:** about 48,000 two-syllable words, stored locally. Proper names are not included.
 2. **Classifier rule:** a classifier or unit followed by a one-syllable noun is accepted, such as *con hổ* (tiger) or *khúc vải* (piece of cloth). The rule checks the pattern, not the meaning, so some nonsense gets through.
-3. **Wikipedia:** for anything else, the game looks for an example sentence on Vietnamese Wikipedia. The players then decide whether to accept the word with the "Vẫn tính từ này" (count it anyway) button.
+3. **Wikipedia:** for anything else, the game searches Vietnamese Wikipedia. If the two syllables appear side by side in an article, the word counts automatically. This check does not understand meaning either, so phrases like *của tôi* (mine) also pass.
+4. **Players:** if Wikipedia has no match or cannot be reached, you can still accept the word with the "Vẫn tính từ này" (count it anyway) button.
 
-Accepted words are saved to `web/custom-words.txt`. To undo one, delete its line and reload the page.
+Words accepted in steps 3 and 4 are saved to `web/custom-words.txt`. To undo one, delete its line and reload the page.
 
 Only step 3 needs an internet connection, and it sends the word being checked to Wikipedia. The game still works offline without it.
 

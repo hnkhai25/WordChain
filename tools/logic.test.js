@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Game, buildDictionary, candidates, initialsOf, isKnown, parseSyllables, suggestLetters, wordKey } from "../web/logic.js";
-import { findExample } from "../web/wiki.js";
+import { hasPhrase } from "../web/wiki.js";
 
 const read = (f) => readFileSync(new URL(`../web/${f}`, import.meta.url), "utf8");
 const dict = buildDictionary(read("dictionary.txt"), parseSyllables(read("classifiers.txt")), parseSyllables(read("nouns.txt")));
@@ -94,13 +94,11 @@ test("người chơi tự chấp nhận từ", () => {
   assert.equal(new Game(d, "ch", two).play("cơm hến"), null);
 });
 
-test("câu ví dụ Wikipedia: hai tiếng phải đi liền nhau", () => {
-  assert.deepEqual(findExample("Kế 27: Giả ngu chứ không điên", "giả ngu"),
-    { before: "Kế 27: ", match: "Giả ngu", after: " chứ không điên" });
-  assert.equal(findExample("khu bán hoa quả, thịt cá", "quả thịt"), null);
-  assert.equal(findExample("Toy-Con Bàn phím máy tính", "con bàn"), null);
-  assert.equal(findExample("giả ngủ", "giả ngu"), null);
-  assert.equal(findExample("nền hòa bình", "hoà bình").match, "hòa bình");
-  const long = findExample("chữ ".repeat(50) + "giả ngu" + " chữ".repeat(50), "giả ngu");
-  assert.ok(long.before.length <= 61 && long.before.startsWith("…") && long.after.endsWith("…"));
+test("Wikipedia: hai tiếng phải đi liền nhau", () => {
+  assert.ok(hasPhrase("Kế 27: Giả ngu chứ không điên", "giả ngu"));
+  assert.ok(hasPhrase("Chè bà ba • Cá viên • Cơm tấm", "cá viên"));
+  assert.ok(hasPhrase("nền hòa bình", "hoà bình"));
+  assert.ok(!hasPhrase("khu bán hoa quả, thịt cá", "quả thịt"));
+  assert.ok(!hasPhrase("Toy-Con Bàn phím máy tính", "con bàn"));
+  assert.ok(!hasPhrase("giả ngủ", "giả ngu"));
 });

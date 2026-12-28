@@ -1,5 +1,5 @@
 import { Game, buildDictionary, candidates, initialsOf, parseSyllables, suggestLetters, tidy } from "./logic.js";
-import { searchWiki } from "./wiki.js";
+import { isOnWiki } from "./wiki.js";
 
 const $ = (id) => document.getElementById(id);
 const MAX_PLAYERS = 6;
@@ -91,6 +91,7 @@ function startGame() {
 // Về màn hình chọn chữ, giữ nguyên chế độ, độ khó và tên người chơi.
 function newGame() {
   clearTimeout(botTimer); // máy có thể đang "nghĩ" dở
+  hideUnknown(); // bỏ lượt tra Wikipedia đang dở
   suggest();
   show("setup");
   $("start").focus();
@@ -125,9 +126,10 @@ function playWord(input, accepted = false) {
   const player = game.current;
   const error = accepted ? game.accept(input) : game.play(input);
   if (error) {
-    $("error").textContent = error;
     hideUnknown();
-    if (game.isUnknown(input)) showUnknown(tidy(input));
+    const unknown = game.isUnknown(input);
+    $("error").textContent = unknown ? "" : error;
+    if (unknown) checkOnline(tidy(input));
     $("word").select();
     return;
   }
@@ -137,35 +139,29 @@ function playWord(input, accepted = false) {
 
 function hideUnknown() {
   lookup++;
-  $("accept").hidden = $("wiki").hidden = true;
+  $("accept").hidden = $("checking").hidden = true;
 }
 
-// Cho người chơi tự quyết, kèm câu ví dụ từ Wikipedia nếu có.
-async function showUnknown(word) {
+// Từ điển không có thì tra Wikipedia: có thì tính luôn, không thì để người chơi tự quyết.
+async function checkOnline(word) {
   const id = lookup;
-  $("accept").hidden = $("wiki").hidden = false;
-  $("wiki").textContent = "Đang tìm trên Wikipedia…";
-  let content;
+  $("checking").hidden = false;
+  let found = false;
+  let message = `Không tìm thấy “${word}”.`;
   try {
-    const found = await searchWiki(word);
-    if (found) {
-      const link = el("a", found.title);
-      link.href = `https://vi.wikipedia.org/wiki/${encodeURIComponent(found.title)}`;
-      link.target = "_blank";
-      link.rel = "noopener";
-      content = ["Wikipedia có câu: “", found.before, el("strong", found.match), found.after, "” (", link, ")"];
-    } else {
-      content = ["Wikipedia không có câu ví dụ, nhưng từ vẫn có thể đúng."];
-    }
+    found = await isOnWiki(word);
   } catch {
-    content = ["Không tra được Wikipedia lúc này."];
+    message = `“${word}” không có trong từ điển, và không kiểm tra thêm trên mạng được.`;
   }
-  if (id === lookup) $("wiki").replaceChildren(...content);
+  if (id !== lookup) return; // đã gõ từ khác, chịu thua hoặc sang ván mới
+  if (found) return acceptWord(word);
+  $("checking").hidden = true;
+  $("error").textContent = message;
+  $("accept").hidden = false;
 }
 
-// Lưu vào custom-words.txt. Server chỉ cho máy chủ lưu, máy khác thì từ có hiệu lực tới khi tải lại trang.
-async function acceptWord() {
-  const word = tidy($("word").value);
+// Tính từ và lưu vào custom-words.txt. Server chỉ cho máy chủ lưu, máy khác thì từ có hiệu lực tới khi tải lại trang.
+async function acceptWord(word) {
   playWord(word, true);
   try {
     const res = await fetch("api/words", {
@@ -193,8 +189,15 @@ function showResult() {
   $("verdict").textContent = game.exhausted ? "Hoà! Đã tìm hết mọi từ."
     : winner.bot ? "Máy thắng rồi!"
     : winner.name === "Bạn" ? "Bạn là Vua Tiếng Việt!" : `${winner.name} là Vua Tiếng Việt!`;
-  $("summary").textContent = `Chữ ${game.letters.toUpperCase().split("").join(" – ")}. `
-    + game.players.map((p) => `${p.name}: ${p.score} từ`).join(", ") + ".";
+  $("summary").textContent = `Hai chữ cái: ${game.letters.toUpperCase().split("").join(" – ")}`;
+  $("faces").replaceChildren(...game.players.map((p) => {
+    const face = el("span", p.out ? "😭" : "😄", "face");
+    face.setAttribute("role", "img");
+    face.setAttribute("aria-label", p.out ? "Thua" : "Thắng");
+    const li = el("li", null, p.out ? "" : "winner");
+    li.append(face, el("strong", p.name), el("span", `${p.score} từ`));
+    return li;
+  }));
 
   const common = game.missed.filter((w) => w.common);
   const rare = game.missed.filter((w) => !w.common);
@@ -228,7 +231,7 @@ for (const radio of document.querySelectorAll("input[name=mode]")) {
 }
 $("setup").onsubmit = (e) => { e.preventDefault(); startGame(); };
 $("answer").onsubmit = (e) => { e.preventDefault(); playWord($("word").value); };
-$("accept").onclick = acceptWord;
+$("accept").onclick = () => acceptWord(tidy($("word").value));
 $("word").oninput = hideUnknown;
 $("give-up").onclick = () => { game.giveUp(); nextTurn(); };
 $("again").onclick = newGame;

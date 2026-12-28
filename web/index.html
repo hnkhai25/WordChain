@@ -59,7 +59,7 @@
           <button class="primary">Gửi</button>
         </div>
         <p id="error" role="alert"></p>
-        <p id="wiki" role="status" hidden></p>
+        <p id="checking" role="status" hidden>Đang kiểm tra…</p>
         <button type="button" id="accept" hidden>Vẫn tính từ này</button>
       </form>
       <div class="row">
@@ -73,7 +73,8 @@
 
   <section id="result" hidden>
     <h2 id="verdict" tabindex="-1"></h2>
-    <p id="summary"></p>
+    <p id="summary" class="note"></p>
+    <ul id="faces"></ul>
     <div class="row">
       <button class="primary" id="again">Chơi ván mới</button>
     </div>

@@ -2,3 +2,8 @@
 # Đặt dấu * ở đầu nếu là từ thông dụng (máy cũng sẽ dùng). Lưu dạng UTF-8 rồi tải lại trang.
 # Ví dụ (bỏ dấu # để bật):
 # *con hổ
+há cảo
+ham chơi
+cờ tàn
+thái cát
+thưa cha

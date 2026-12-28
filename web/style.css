@@ -52,9 +52,8 @@ main:has(#play:not([hidden])) h1 { text-align: center; }
 #board .letters, #board > .row { justify-content: center; }
 #turn { display: block; text-align: center; font-weight: 600; margin: 24px 0 8px; overflow-wrap: anywhere; }
 #error { text-align: center; }
-#wiki { margin: 0 0 12px; text-align: center; color: var(--muted); overflow-wrap: anywhere; }
-#wiki strong { color: var(--ink); }
-#wiki a { color: var(--accent); }
+#checking { margin: 8px 0; text-align: center; color: var(--muted); }
+#error:empty:has(+ #checking:not([hidden])) { display: none; }
 #accept { display: block; margin: 0 auto 16px; }
 #left { grid-area: left; }
 #right { grid-area: right; }
@@ -73,5 +72,10 @@ main:has(#play:not([hidden])) h1 { text-align: center; }
 }
 #verdict { font-size: 1.7rem; margin-top: 0; line-height: 1.3; overflow-wrap: anywhere; }
 #verdict:focus { outline: none; }
+#faces { list-style: none; display: flex; flex-wrap: wrap; gap: 12px; padding: 0; margin: 16px 0 24px; }
+#faces li { flex: 1 1 130px; max-width: 200px; display: grid; justify-items: center; gap: 4px; padding: 16px 12px; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+#faces li.winner { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+#faces strong { max-width: 100%; overflow-wrap: anywhere; }
+.face { font-size: 3.5rem; line-height: 1.2; }
 .words { columns: 3 150px; list-style: none; padding: 0; margin: 8px 0 20px; }
 summary { cursor: pointer; font-weight: 600; }
