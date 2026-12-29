@@ -1,12 +1,12 @@
 :root {
   --bg: #f3f6f4; --card: #fff; --ink: #17251f; --muted: #55665e;
   --line: #c3cfc9; --accent: #0b6b4b; --on-accent: #fff; --gold: #f2c14e; --error: #b3261e;
-  --snow: rgb(104 152 200 / .6); color-scheme: light;
+  --snow: #fff; color-scheme: light;
 }
 :root[data-theme=dark] {
   --bg: #101815; --card: #1a2520; --ink: #e8efeb; --muted: #a0b0a8;
   --line: #3a4a43; --accent: #5fcf9f; --on-accent: #0c1f17; --gold: #f2c14e; --error: #ff9d94;
-  --snow: rgb(255 255 255 / .7); color-scheme: dark;
+  --snow: rgb(255 255 255 / .88); color-scheme: dark;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -14,6 +14,9 @@
 #tools button { padding: 6px 10px; }
 #snow-toggle[aria-pressed=false] { opacity: .45; }
 #snow { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; color: var(--snow); }
+/* Nền sáng gần như trắng, phải đổi sang xanh mùa đông thì mới thấy tuyết trắng */
+:root.snowing:not([data-theme=dark]) { --bg: #b4cbe2; --muted: #2f4038; --line: #8fa8bf; --error: #8c1c16; }
+.snowing main { padding-bottom: 110px; } /* cuộn lên được khỏi lớp tuyết đọng */
 @media (max-width: 700px) { main { padding-top: 68px !important; } }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.5 "Segoe UI", system-ui, sans-serif; }
 main { max-width: 620px; margin: 0 auto; padding: 32px 20px 64px; }

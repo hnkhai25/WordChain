@@ -2,7 +2,7 @@ import { Game, buildDictionary, candidates, groupOf, initialsOf, suggestLetters,
 import { isOnWiki } from "./wiki.js";
 import { Room } from "./room.js";
 import { isMuted, play, setMuted, unlock } from "./sound.js";
-import { isSnowEnabled, setSnowEnabled, setSnowing } from "./snow.js";
+import { isSnowEnabled, setSnowEnabled } from "./snow.js";
 
 const $ = (id) => document.getElementById(id);
 const MAX_PLAYERS = 6;
@@ -21,7 +21,6 @@ function el(tag, text, className) {
 
 function show(id) {
   for (const s of ["loading", "setup", "lobby", "play", "result"]) $(s).hidden = s !== id;
-  setSnowing(id === "play");
   if (id === "setup") refreshRooms();
 }
 
