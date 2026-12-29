@@ -72,10 +72,23 @@ export function addWord(dict, input) {
 
 export const candidates = (dict, letters) => dict.byInitials.get(letters) || [];
 
-// Chỉ đề xuất những cặp chữ có đủ từ thông dụng để chơi cho vui.
-export function suggestLetters(dict, exclude = "", random = Math.random) {
+// Nhóm chữ theo tổng số từ trong từ điển: càng ít từ càng khó. Xếp từ nhiều đến ít.
+const GROUPS = [
+  { id: "easy", name: "dễ", min: 200 },
+  { id: "medium", name: "vừa", min: 100 },
+  { id: "hard", name: "khó", min: 0 },
+];
+
+export function groupOf(dict, letters) {
+  const total = candidates(dict, letters).length;
+  return { ...GROUPS.find((g) => total >= g.min), total };
+}
+
+// Chỉ đề xuất cặp có ít nhất 5 từ thông dụng, để nhóm khó vẫn chơi được.
+export function suggestLetters(dict, group = "medium", exclude = "", random = Math.random) {
   const good = [...dict.byInitials]
-    .filter(([ini, ws]) => ini !== exclude && ws.filter((w) => w.common).length >= 15)
+    .filter(([ini, ws]) => ini !== exclude && ws.filter((w) => w.common).length >= 5
+      && groupOf(dict, ini).id === group)
     .map(([ini]) => ini);
   return good[Math.floor(random() * good.length)];
 }

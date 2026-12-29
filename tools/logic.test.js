@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Game, buildDictionary, candidates, hasFunctionWord, initialsOf, isKnown, parseSyllables, suggestLetters, wordKey } from "../web/logic.js";
+import { Game, buildDictionary, candidates, groupOf, hasFunctionWord, initialsOf, isKnown, parseSyllables, suggestLetters, wordKey } from "../web/logic.js";
 import { hasPhrase, isOnWiki } from "../web/wiki.js";
 
 const read = (f) => readFileSync(new URL(`../web/${f}`, import.meta.url), "utf8");
@@ -67,9 +67,15 @@ test("máy luôn đánh từ hợp lệ, và cuối cùng cũng bí", () => {
   }
 });
 
-test("mọi đề máy ra đều đủ từ", () => {
-  for (let i = 0; i < 1; i += 0.01) {
-    assert.ok(candidates(dict, suggestLetters(dict, "", () => i)).length >= 15);
+test("đề máy ra đúng nhóm đã chọn", () => {
+  for (const [group, min, max] of [["easy", 200, Infinity], ["medium", 100, 199], ["hard", 0, 99]]) {
+    for (let i = 0; i < 1; i += 0.01) {
+      const letters = suggestLetters(dict, group, "", () => i);
+      const words = candidates(dict, letters);
+      assert.ok(words.length >= min && words.length <= max, `${group} ${letters} ${words.length}`);
+      assert.ok(words.filter((w) => w.common).length >= 5);
+      assert.equal(groupOf(dict, letters).id, group);
+    }
   }
 });
 

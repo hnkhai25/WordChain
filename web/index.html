@@ -16,6 +16,12 @@
   <form id="setup" hidden autocomplete="off">
     <fieldset id="letters-field">
       <legend>Hai chữ cái</legend>
+      <p id="group-title">Máy đề xuất theo nhóm (số từ trong từ điển)</p>
+      <div class="choices" role="radiogroup" aria-labelledby="group-title">
+        <label><input type="radio" name="group" value="easy"><span>Dễ · từ 200</span></label>
+        <label><input type="radio" name="group" value="medium" checked><span>Vừa · 100–199</span></label>
+        <label><input type="radio" name="group" value="hard"><span>Khó · dưới 100</span></label>
+      </div>
       <div class="letters">
         <input id="letter1" class="tile" autocomplete="off" aria-label="Chữ cái thứ nhất">
         <input id="letter2" class="tile" autocomplete="off" aria-label="Chữ cái thứ hai">
@@ -34,7 +40,7 @@
     </fieldset>
 
     <fieldset id="bot-options">
-      <legend>Độ khó</legend>
+      <legend>Trình độ của máy</legend>
       <div class="choices">
         <label><input type="radio" name="level" value="easy"><span>Dễ</span></label>
         <label><input type="radio" name="level" value="medium" checked><span>Vừa</span></label>
@@ -78,6 +84,7 @@
   <section id="play" hidden>
     <div id="board">
       <div class="letters"><span class="tile" id="tile1"></span><span class="tile" id="tile2"></span></div>
+      <p id="group" class="note"></p>
       <form id="answer" autocomplete="off">
         <label for="word" id="turn" aria-live="polite"></label>
         <div class="row">

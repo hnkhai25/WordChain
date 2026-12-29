@@ -1,4 +1,4 @@
-import { Game, buildDictionary, candidates, initialsOf, parseSyllables, suggestLetters, tidy, wordKey } from "./logic.js";
+import { Game, buildDictionary, candidates, groupOf, initialsOf, parseSyllables, suggestLetters, tidy, wordKey } from "./logic.js";
 import { isOnWiki } from "./wiki.js";
 import { Room } from "./room.js";
 import { isMuted, play, setMuted, unlock } from "./sound.js";
@@ -31,19 +31,24 @@ const letterOf = (input) => {
 };
 const chosenLetters = () => letterOf($("letter1")) + letterOf($("letter2"));
 
+function groupText(letters) {
+  const { name, total } = groupOf(dict, letters);
+  return `Nhóm ${name} · ${total} từ`;
+}
+
 function updateCount() {
   const letters = chosenLetters();
   const n = letters.length === 2 ? candidates(dict, letters).length : 0;
   $("count").textContent = letters.length < 2
     ? "Nhập hai chữ cái, hoặc để máy đề xuất."
-    : n ? `Từ điển có ${n} từ cho cặp này.` : "Không có từ nào cho cặp này, hãy chọn cặp khác.";
+    : n ? `${groupText(letters)} trong từ điển.` : "Không có từ nào cho cặp này, hãy chọn cặp khác.";
   $("start").disabled = !n && selected("mode") !== "online";
   $("start").textContent = selected("mode") !== "online" ? "Bắt đầu" : $("code").value.trim() ? "Vào phòng" : "Tạo phòng";
   $("room-start").disabled = !n || !room || room.members.size < 2;
 }
 
 function suggest() {
-  const [a, b] = suggestLetters(dict, chosenLetters());
+  const [a, b] = suggestLetters(dict, selected("group"), chosenLetters());
   $("letter1").value = a.toUpperCase();
   $("letter2").value = b.toUpperCase();
   updateCount();
@@ -85,6 +90,7 @@ function startGame(letters, players) {
   game = new Game(dict, letters, players);
   $("tile1").textContent = game.letters[0];
   $("tile2").textContent = game.letters[1];
+  $("group").textContent = groupText(game.letters);
   $("leave").textContent = room ? "Rời phòng" : "Ván mới";
   $("left").replaceChildren();
   $("right").replaceChildren();
@@ -238,7 +244,7 @@ function showResult() {
   $("verdict").textContent = game.exhausted ? "Hoà! Đã tìm hết mọi từ."
     : winner.bot ? "Máy thắng rồi!"
     : winner.you ? "Bạn là Vua Tiếng Việt!" : `${winner.name} là Vua Tiếng Việt!`;
-  $("summary").textContent = `Hai chữ cái: ${game.letters.toUpperCase().split("").join(" – ")}`;
+  $("summary").textContent = `Hai chữ cái: ${game.letters.toUpperCase().split("").join(" – ")} · ${groupText(game.letters)}`;
   $("faces").replaceChildren(...game.players.map((p) => {
     const face = el("span", p.out ? "😭" : "😄", "face");
     face.setAttribute("role", "img");
@@ -432,6 +438,8 @@ renderMute();
 for (const type of ["pointerdown", "click", "keydown"]) document.addEventListener(type, unlock, true);
 
 $("suggest").onclick = suggest;
+// Đổi nhóm là ra ngay cặp chữ mới của nhóm đó
+for (const radio of document.querySelectorAll("input[name=group]")) radio.onchange = suggest;
 $("add-player").onclick = addPlayer;
 // Mỗi ô đúng một chữ: chữ mới gõ (ngay trước con trỏ) thay cho chữ cũ. Không dùng maxlength vì nó
 // chặn việc gõ đè khi chữ cũ không được bôi đen, và không có tác dụng khi bộ gõ đang ghép chữ.

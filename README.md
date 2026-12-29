@@ -19,7 +19,7 @@ Your browser opens http://localhost:8025. Press `Ctrl+C` in the terminal to stop
 - **Friends on one computer:** 2 to 6 players take turns at the same keyboard. The last player left wins.
 - **Friends on different devices:** 2 to 6 players join a room and share one game, each on their own screen.
 
-You can type the two letters yourself or let the game suggest a pair. At the end, the game lists the dictionary words nobody used.
+You can type the two letters yourself or let the game suggest a pair. Suggestions come from the group you pick, based on how many dictionary words the pair has: easy (200 or more), medium (100–199) or hard (under 100). Only pairs with at least 5 common words are suggested. The group of the current pair is shown during the game. At the end, the game lists the dictionary words nobody used.
 
 ## Rules
 
