@@ -1,7 +1,7 @@
-// Kết nối tới phòng chơi trên server (rooms.py): gửi hành động và nhận sự kiện theo thứ tự.
+// Connection to a room on the server (rooms.py): sends actions and receives events in order.
 
 const POLL_MS = 1000;
-const STORAGE_KEY = "room"; // theo từng tab, để tải lại trang vẫn ở trong phòng
+const STORAGE_KEY = "room"; // per tab, so a reload stays in the room
 
 async function post(path, body) {
   const res = await fetch(path, {
@@ -17,12 +17,12 @@ async function post(path, body) {
 export class Room {
   constructor({ code, token, id, links }) {
     Object.assign(this, { code, token, id, links });
-    this.members = new Map(); // id -> tên, theo thứ tự vào phòng
-    this.colors = new Map(); // id -> số thứ tự màu
-    this.seen = 0; // số sự kiện đã xử lý
+    this.members = new Map(); // id -> name, in join order
+    this.colors = new Map(); // id -> color index
+    this.seen = 0; // number of events handled
   }
 
-  // Để trống mã phòng thì tạo phòng mới.
+  // An empty room code creates a new room.
   static async enter(code, name) {
     const info = await post(code ? `api/rooms/${encodeURIComponent(code)}/join` : "api/rooms", { name });
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(info));
@@ -34,7 +34,7 @@ export class Room {
     return info ? new Room(JSON.parse(info)) : null;
   }
 
-  // Người ở trong phòng lâu nhất là chủ phòng.
+  // Whoever has been in the room longest is the host.
   get hostId() { return this.members.keys().next().value; }
 
   listen(handlers) {
@@ -42,7 +42,7 @@ export class Room {
     this.sync();
   }
 
-  // Gọi lúc trang sắp đóng: sendBeacon vẫn gửi được khi trang đã tắt
+  // Called as the page closes: sendBeacon still delivers after the page is gone
   away() {
     const body = JSON.stringify({ type: "away", token: this.token });
     navigator.sendBeacon(`api/rooms/${this.code}/act`, new Blob([body], { type: "application/json" }));
@@ -59,7 +59,7 @@ export class Room {
     if (!this.closed) this.sync();
   }
 
-  // Mỗi lúc chỉ chạy một lượt để sự kiện luôn được xử lý đúng thứ tự.
+  // Only one poll at a time, so events are always handled in order.
   async sync() {
     if (this.syncing) { this.again = true; return; }
     this.syncing = true;
@@ -78,7 +78,7 @@ export class Room {
         await this.handlers.onEvent(event, this.live);
         this.seen++;
       }
-      this.live = true; // lượt đầu chỉ là xem lại chuyện đã xảy ra
+      this.live = true; // the first round only replays what already happened
       this.handlers.onOffline(false);
     } catch (err) {
       if (this.closed) return;

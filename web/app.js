@@ -1,6 +1,7 @@
 import { Game, buildDictionary, candidates, groupOf, initialsOf, shuffle, suggestLetters, tidy, wordKey } from "./logic.js";
 import { isOnWiki } from "./wiki.js";
 import { Room } from "./room.js";
+import { EMOTIONS, THROWS, emotionIcon, floatUp, throwAt } from "./react.js";
 import { isMuted, play, setMuted, unlock } from "./sound.js";
 import "./scene.js";
 import "./snow.js";
@@ -8,10 +9,10 @@ import "./snow.js";
 const $ = (id) => document.getElementById(id);
 const MAX_PLAYERS = 6;
 let dict, game, botTimer;
-let room = null; // khác null khi đang ở phòng chơi qua mạng
-let replaying = false; // đang xem lại sự kiện cũ của phòng thì không phát tiếng
-let listTimer, listShown; // danh sách phòng đang mở
-let lookup = 0; // tăng lên để bỏ qua kết quả Wikipedia về trễ
+let room = null; // not null while in a networked room
+let replaying = false; // no sounds while replaying old room events
+let listTimer, listShown; // open room list
+let lookup = 0; // bumped to ignore late Wikipedia results
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -25,7 +26,7 @@ function show(id) {
   if (id === "setup") refreshRooms();
 }
 
-// ---------- Thiết lập ván ----------
+// ---------- Game setup ----------
 
 const letterOf = (input) => {
   const v = tidy(input.value);
@@ -83,7 +84,7 @@ const selected = (name) => document.querySelector(`input[name=${name}]:checked`)
 
 function submitSetup() {
   if (selected("mode") === "online") return enterRoom();
-  // Màu gắn với người (theo ô đã nhập), còn thứ tự đánh thì bốc ngẫu nhiên
+  // The color belongs to the player (by input box), the turn order is random
   const players = selected("mode") === "bot"
     ? [{ name: "Bạn", you: true }, { name: "Máy", bot: selected("level") }]
     : [...$("names").querySelectorAll("input")].map((i) => ({ name: i.value.trim() || i.placeholder }));
@@ -98,38 +99,46 @@ function startGame(letters, players) {
   $("leave").textContent = room ? "Rời phòng" : "Ván mới";
   $("left").replaceChildren();
   $("right").replaceChildren();
-  $("play").style.setProperty("--per-side", Math.ceil(game.players.length / 2)); // để chia chiều cao cho các thẻ
+  $("play").style.setProperty("--per-side", Math.ceil(game.players.length / 2)); // used to share the height between cards
   game.players.forEach((p, i) => {
     p.card = el("section");
     p.count = el("span", 0);
     p.list = el("ol");
     const title = el("h2");
-    title.append(el("span", room && p.you ? `${p.name} (bạn)` : p.name, "name"), p.count);
+    title.append(el("span", room && p.you ? `${p.name} (bạn)` : p.name, "name"));
+    if (room) {
+      title.append(reactButton(p));
+      p.card.onclick = (e) => { if (!e.target.closest(".react-pop")) openReactions(p.card, p); };
+    }
+    title.append(p.count);
     p.card.append(title, p.list);
     $(i % 2 ? "right" : "left").append(p.card);
   });
-  $("chat").hidden = !room; // chỉ phòng nhiều máy mới có người để nhắn
+  $("chat").hidden = !room; // only networked rooms have someone to chat with
+  closeReactions();
+  // A spectator who joined mid-game has no card, so they send emotions from the chat box
+  $("react-toggle").hidden = game.players.some((p) => p.you);
   show("play");
   scrollChat();
   nextTurn();
 }
 
-// Về màn hình chọn chữ, giữ nguyên chế độ, độ khó và tên người chơi.
+// Back to the letter screen, keeping mode, level and player names.
 function newGame() {
-  clearTimeout(botTimer); // máy có thể đang "nghĩ" dở
-  hideUnknown(); // bỏ lượt tra Wikipedia đang dở
+  clearTimeout(botTimer); // the bot may still be "thinking"
+  hideUnknown(); // drop any pending Wikipedia lookup
   suggest();
   show("setup");
   $("start").focus();
 }
 
-// ---------- Trong ván ----------
+// ---------- During a game ----------
 
 function sfx(name) {
   if (!replaying) play(name);
 }
 
-// Người chơi này có đang dùng máy này không
+// Whether this player is playing on this machine
 const isMine = (player) => !player.bot && (!room || player.you);
 
 function renderCards() {
@@ -156,7 +165,7 @@ function nextTurn() {
   $("word").value = "";
   setInputs(mine);
   if (current.bot) botTimer = setTimeout(botTurn, 900);
-  else if (mine && !$("chat-text").value) $("word").focus(); // đang gõ dở tin nhắn thì không giành ô
+  else if (mine && !$("chat-text").value) $("word").focus(); // do not take focus from a half-typed chat message
   if (mine) sfx("turn");
 }
 
@@ -166,7 +175,7 @@ function botTurn() {
   else { game.giveUp(); nextTurn(); }
 }
 
-// Người chơi gửi từ: báo lỗi nếu sai luật, tra thêm nếu từ điển không có.
+// A player submits a word: show rule errors, look further if the dictionary lacks it.
 function submitWord(input, accepted = false) {
   hideUnknown();
   const error = game.checkRules(input);
@@ -186,14 +195,15 @@ function submitWord(input, accepted = false) {
 function applyWord(input) {
   const player = game.current;
   if (game.isUnknown(input) ? game.accept(input) : game.play(input)) return;
-  player.list.prepend(el("li", tidy(input))); // từ mới nhất nằm trên cùng
-  player.list.scrollTop = 0; // đang cuộn xem từ cũ thì quay lại để thấy từ mới
+  player.list.prepend(el("li", tidy(input))); // newest word on top
+  player.list.scrollTop = 0; // if scrolled down to old words, go back to show the new one
   if (isMine(player)) sfx("correct");
   nextTurn();
 }
 
 function giveUp() {
   if (room) return sendAction({ type: "giveup" });
+  floatUp(game.current.card, "cry"); // called before the result screen can hide the card
   game.giveUp();
   nextTurn();
 }
@@ -203,7 +213,7 @@ function hideUnknown() {
   $("accept").hidden = $("checking").hidden = true;
 }
 
-// Từ điển không có thì tra Wikipedia: có thì tính luôn, không thì để người chơi tự quyết.
+// Not in the dictionary: ask Wikipedia. Found means accepted, otherwise the player decides.
 async function checkOnline(word) {
   const id = lookup;
   $("checking").hidden = false;
@@ -214,7 +224,7 @@ async function checkOnline(word) {
   } catch {
     message = `“${word}” không có trong từ điển, và không kiểm tra thêm trên mạng được.`;
   }
-  if (id !== lookup) return; // đã gõ từ khác, chịu thua hoặc sang ván mới
+  if (id !== lookup) return; // another word was typed, the player gave up or a new game began
   if (found) return acceptWord(word);
   $("checking").hidden = true;
   $("error").textContent = message;
@@ -222,7 +232,7 @@ async function checkOnline(word) {
   sfx("wrong");
 }
 
-// Tính từ và lưu vào custom-words.txt. Nếu server không cho máy này lưu (403), từ chỉ có hiệu lực tới khi tải lại.
+// Accept a word and save it to custom-words.txt. If the server refuses this machine (403), it lasts until reload.
 async function acceptWord(word) {
   submitWord(word, true);
   try {
@@ -237,7 +247,7 @@ async function acceptWord(word) {
   }
 }
 
-// ---------- Kết quả ----------
+// ---------- Result ----------
 
 function wordList(words) {
   const ul = el("ul", null, "words");
@@ -277,11 +287,11 @@ function showResult() {
   $("verdict").focus();
 }
 
-// ---------- Phòng chơi qua mạng ----------
+// ---------- Networked rooms ----------
 
 function renderRooms(rooms) {
   const data = JSON.stringify(rooms);
-  if (data === listShown) return; // không vẽ lại để nút đang bấm không bị thay mất
+  if (data === listShown) return; // do not redraw, so a button being clicked is not replaced
   listShown = data;
   const items = rooms.map((r) => {
     const info = el("div", `Phòng của ${r.host}`);
@@ -297,7 +307,7 @@ function renderRooms(rooms) {
   $("room-list").replaceChildren(...(items.length ? items : [el("li", "Chưa có phòng nào. Hãy tạo phòng mới.")]));
 }
 
-// Cập nhật danh sách mỗi 3 giây, chỉ khi đang xem nó.
+// Refresh the list every 3 seconds, only while it is visible.
 async function refreshRooms() {
   clearTimeout(listTimer);
   if ($("setup").hidden || selected("mode") !== "online") return;
@@ -321,7 +331,7 @@ async function enterRoom(code = $("code").value.trim().toUpperCase()) {
   } catch (err) {
     $("room-error").textContent = [404, 410].includes(err.status) ? "Không có phòng này, hãy kiểm tra lại mã."
       : err.status === 409 ? "Phòng đã đủ 6 người." : "Không vào được phòng, hãy thử lại.";
-    listShown = null; // vẽ lại để nút bấm được tiếp
+    listShown = null; // redraw so the button can be clicked again
     refreshRooms();
   }
   updateCount();
@@ -357,6 +367,7 @@ function closeRoom() {
   hideUnknown();
   $("offline").hidden = true;
   $("chat").hidden = true;
+  closeReactions();
   $("chat-log").replaceChildren();
   $("chat-text").value = "";
   $("code").value = "";
@@ -365,12 +376,12 @@ function closeRoom() {
   show("setup");
 }
 
-// Chủ phòng rời là đóng phòng của mọi người, nên hỏi lại cho chắc
+// The host leaving closes the room for everyone, so ask first
 const closesRoomForOthers = () => room.hostId === room.id && room.members.size > 1;
 const HOST_WARNING = "Bạn là chủ phòng, rời đi sẽ đóng phòng của mọi người. Rời phòng?";
 
 async function leaveRoom() {
-  room.send({ type: "leave" }).catch(() => {}); // không gửi được thì server tự loại sau
+  room.send({ type: "leave" }).catch(() => {}); // if it cannot be sent, the server removes us later
   closeRoom();
 }
 
@@ -404,7 +415,7 @@ function renderLobby() {
 
 async function sendAction(action) {
   const sender = room;
-  setInputs(false); // chờ server xác nhận, tránh gửi hai lần
+  setInputs(false); // wait for the server to confirm, to avoid sending twice
   try {
     await sender.send(action);
   } catch {
@@ -420,7 +431,7 @@ function scrollChat() {
 
 function addChat(name, text, color) {
   const line = el("li", null, `c${color}`);
-  line.append(el("strong", `${name}: `), text); // chèn dạng chữ, không bao giờ thành HTML
+  line.append(el("strong", `${name}: `), text); // inserted as text, never as HTML
   $("chat-log").append(line);
   while ($("chat-log").children.length > 100) $("chat-log").firstChild.remove();
   scrollChat();
@@ -435,11 +446,69 @@ async function sendChat(event) {
   try {
     await room.send({ type: "chat", text });
   } catch {
-    if (room && !input.value) input.value = text; // trả lại để bấm gửi lần nữa
+    if (room && !input.value) input.value = text; // put it back so it can be sent again
   }
 }
 
-// Mọi máy chạy cùng chuỗi sự kiện này. Sự kiện sai lượt bị bỏ qua giống nhau ở mọi máy.
+// ---------- Emotions and throwing ----------
+
+let popup = null; // the open picker
+
+function closeReactions() {
+  popup?.remove();
+  popup = null;
+}
+
+// Small button next to the name, showing the card is clickable (clicking anywhere on it works too)
+function reactButton(player) {
+  const button = el("button", player.you ? null : "🍅", "react-open");
+  button.type = "button";
+  if (player.you) button.append($("react-toggle").querySelector("svg").cloneNode(true));
+  button.title = player.you ? "Thả cảm xúc" : `Ném đồ vào ${player.name}`;
+  button.setAttribute("aria-label", button.title);
+  return button;
+}
+
+// Own card (or the chat button) offers emotions, another card offers things to throw at that player
+function openReactions(anchor, player) {
+  const wasOpen = popup?.parentElement === anchor;
+  closeReactions();
+  if (wasOpen) return;
+  const own = !player || player.you;
+  if (!own && !room.members.has(player.id)) return; // that player has left the room
+  popup = el("div", null, "react-pop");
+  popup.setAttribute("role", "group");
+  popup.setAttribute("aria-label", own ? "Cảm xúc" : `Ném vào ${player.name}`);
+  const choices = own
+    ? Object.entries(EMOTIONS).map(([kind, label]) => [kind, emotionIcon(kind), label])
+    : Object.entries(THROWS).map(([kind, [emoji, label]]) => [kind, emoji, label]);
+  for (const [kind, icon, label] of choices) {
+    const button = el("button", null, "emoji");
+    button.append(icon);
+    button.type = "button";
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    button.onclick = () => { closeReactions(); sendReaction(kind, own ? undefined : player.id); };
+    popup.append(button);
+  }
+  anchor.append(popup);
+}
+
+function sendReaction(what, to) {
+  room.send({ type: "react", what, to }).catch(() => {}); // the server ignores clicks that come too fast
+  if (game && !game.over && isMine(game.current)) $("word").focus();
+}
+
+function showReaction(event) {
+  if ($("play").hidden) return;
+  const cardOf = (id) => game.players.find((p) => p.id === id)?.card;
+  const from = cardOf(event.id) || $("chat"); // spectators have no card
+  if (Object.hasOwn(EMOTIONS, event.what)) return floatUp(from, event.what);
+  const card = cardOf(event.to);
+  if (card && Object.hasOwn(THROWS, event.what)) throwAt(from, card, event.what);
+}
+
+// Every machine runs the same event sequence. Out-of-turn events are ignored the same way everywhere.
 async function applyEvent(event) {
   const playing = game && !game.over;
   const player = game?.players.find((p) => p.id === event.id);
@@ -448,6 +517,8 @@ async function applyEvent(event) {
     room.members.set(event.id, event.name);
     const taken = new Set(room.colors.values());
     room.colors.set(event.id, [0, 1, 2, 3, 4, 5].find((color) => !taken.has(color)));
+  } else if (event.type === "react") {
+    if (!replaying) showReaction(event); // not replayed after a reload
   } else if (event.type === "chat") {
     addChat(room.members.get(event.id), event.text, room.colors.get(event.id));
   } else if (event.type === "leave") {
@@ -461,7 +532,7 @@ async function applyEvent(event) {
   } else if (event.type === "start") {
     if (playing || event.id !== room.hostId || room.members.size < 2) return;
     const current = room;
-    const fresh = await loadDictionary(); // để mọi máy dùng cùng một từ điển
+    const fresh = await loadDictionary(); // so every machine uses the same dictionary
     if (room !== current) return;
     dict = fresh;
     const drawn = (event.order || []).filter((id) => room.members.has(id));
@@ -472,13 +543,14 @@ async function applyEvent(event) {
   } else if (isTurn && event.type === "word") {
     applyWord(event.word);
   } else if (isTurn && event.type === "giveup") {
+    if (!replaying) floatUp(player.card, "cry"); // everyone in the room sees it
     game.giveUp();
     nextTurn();
   }
   if (!$("lobby").hidden) renderLobby();
 }
 
-// ---------- Khởi động ----------
+// ---------- Startup ----------
 
 function renderMute() {
   $("mute").setAttribute("aria-pressed", isMuted());
@@ -500,27 +572,27 @@ $("theme").onclick = () => {
 renderTheme();
 
 $("suggest").onclick = suggest;
-// Đổi nhóm là ra ngay cặp chữ mới của nhóm đó
+// Changing the group immediately suggests a new pair from it
 for (const radio of document.querySelectorAll("input[name=group]")) radio.onchange = suggest;
 $("add-player").onclick = addPlayer;
-// Mỗi ô đúng một chữ: chữ mới gõ (ngay trước con trỏ) thay cho chữ cũ. Không dùng maxlength vì nó
-// chặn việc gõ đè khi chữ cũ không được bôi đen, và không có tác dụng khi bộ gõ đang ghép chữ.
+// Each box holds exactly one letter: the newly typed one (just before the caret) replaces the old.
+// No maxlength: it blocks typing over an unselected letter and is ignored while an IME is composing.
 function clampLetter(input) {
   const onlyLetters = (s) => s.normalize("NFC").replace(/[^\p{L}]/gu, "");
   const typed = onlyLetters(input.value.slice(0, input.selectionStart)).slice(-1) || onlyLetters(input.value)[0];
   const letter = typed ? initialsOf(typed).toUpperCase() : "";
   if (input.value !== letter) input.value = letter;
-  if (document.activeElement === input) input.select(); // luôn bôi đen để gõ tiếp là thay
+  if (document.activeElement === input) input.select(); // always selected, so typing replaces it
   updateCount();
 }
 for (const id of ["letter1", "letter2"]) {
   $(id).oninput = (e) => {
-    // Đang ghép ra một chữ (d → đ) thì để yên, đã thành hai chữ ("sê") thì cắt ngay.
+    // Leave it while composing one letter (d → đ), cut at once when it becomes two ("sê").
     if (e.isComposing && e.target.value.normalize("NFC").length <= 1) return;
     clampLetter(e.target);
   };
   $(id).addEventListener("compositionend", (e) => clampLetter(e.target));
-  // Bôi đen cả khi bấm chuột, vì cú bấm đặt lại con trỏ sau khi focus
+  // Select on mouse clicks too, because the click moves the caret after focus
   $(id).onfocus = $(id).onclick = (e) => e.target.select();
 }
 
@@ -529,7 +601,7 @@ function updateMode() {
   $("bot-options").hidden = mode !== "bot";
   $("friend-options").hidden = mode !== "friends";
   $("online-options").hidden = mode !== "online";
-  // Người tạo phòng chọn chữ luôn (vẫn đổi được trong phòng), người vào bằng mã thì không
+  // The room creator picks letters now (can still change in the room), someone joining by code does not
   $("letters-field").hidden = mode === "online" && $("code").value.trim() !== "";
   updateCount();
 }
@@ -546,10 +618,16 @@ $("room-start").onclick = () => room.send({ type: "start", letters: chosenLetter
 $("room-leave").onclick = () => { if (!closesRoomForOthers() || confirm(HOST_WARNING)) leaveRoom(); };
 addEventListener("pagehide", () => room?.away());
 $("chat-form").onsubmit = sendChat;
+$("react-toggle").onclick = () => openReactions($("chat"));
+// Clicking outside or pressing Esc closes the picker
+document.addEventListener("pointerdown", (e) => {
+  if (!e.target.closest(".react-pop, .player, #react-toggle")) closeReactions();
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeReactions(); });
 $("again").onclick = () => (room ? (suggest(), showLobby()) : newGame());
 $("leave").onclick = () => {
   if (room) {
-    const stillIn = game.players.some((p) => p.you && !p.out); // người vào xem thì không mất gì
+    const stillIn = game.players.some((p) => p.you && !p.out); // a spectator loses nothing
     const warning = closesRoomForOthers() ? HOST_WARNING
       : stillIn ? "Rời phòng? Nếu đang chơi, bạn sẽ bị tính thua." : null;
     if (!warning || confirm(warning)) leaveRoom();

@@ -1,4 +1,4 @@
-"""Tạo web/dictionary.txt từ các từ điển mã nguồn mở. Chỉ cần chạy lại khi muốn cập nhật."""
+"""Build web/dictionary.txt from open source dictionaries. Only needed to update it."""
 import json
 import unicodedata
 from pathlib import Path
@@ -19,7 +19,7 @@ def clean(text):
 
 
 def valid(word):
-    # Đúng 2 tiếng, viết thường (bỏ tên riêng), không có gạch nối hay ký hiệu
+    # Exactly 2 syllables, lowercase (drops proper names), no hyphens or symbols
     parts = word.split()
     return len(parts) == 2 and word == word.lower() and all(p.isalpha() for p in parts)
 
@@ -28,10 +28,10 @@ uts = {clean(d["text"]): set(d["source"]) for d in map(json.loads, lines(UTS))}
 small = {clean(w) for w in lines(WORDLIST + "Viet22K.txt")}
 medium = {clean(w) for w in lines(WORDLIST + "Viet39K.txt")}
 
-# Thông dụng = có trong danh sách 22K và trong cả 3 từ điển
+# Common = in the 22K list and in all 3 dictionaries
 common = {w for w in small if len(uts.get(w, ())) == 3}
 words = sorted(w for w in uts.keys() | small | medium if valid(w))
-# Từ thông dụng đứng trước, để khi trùng biến thể chính tả thì giữ bản thông dụng
+# Common words go first, so the common form wins between spelling variants
 words.sort(key=lambda w: w not in common)
 
 header = [

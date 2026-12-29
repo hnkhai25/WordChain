@@ -17,7 +17,7 @@ Your browser opens http://localhost:8025. Press `Ctrl+C` in the terminal to stop
 
 - **Against the computer:** the computer knows up to 6 words on Easy, 15 on Medium, and the whole dictionary on Hard.
 - **Friends on one computer:** 2 to 6 players take turns at the same keyboard. The last player left wins.
-- **Friends on different devices:** 2 to 6 players join a room and share one game, each on their own screen, with a chat box under the board.
+- **Friends on different devices:** 2 to 6 players join a room and share one game, each on their own screen, with a chat box under the board. Click your own card to send a reaction, or another player's card to throw a tomato (or an egg, a snowball, a flower, a shoe) at them.
 
 You can type the two letters yourself or let the game suggest a pair. Suggestions come from the group you pick, based on how many dictionary words the pair has: easy (200 or more), medium (100–199) or hard (under 100). Only pairs with at least 5 common words are suggested. The group of the current pair is shown during the game. At the end, the game lists the dictionary words nobody used.
 
@@ -85,6 +85,8 @@ This copies the game to `~/wordchain` on the server and starts it if it is not r
 | `web/VT323-Regular.ttf` | [VT323](https://github.com/google/fonts/tree/main/ofl/vt323) pixel font, SIL Open Font License (`web/VT323-OFL.txt`) |
 | `web/snow.js` | Snow that falls and piles up on every screen |
 | `web/wiki.js` | Wikipedia lookup |
+| `web/react.js` | Reaction and throwing animations |
+| `web/emoji/` | Animated reaction icons: [Noto Emoji Animation](https://googlefonts.github.io/noto-emoji-animation/) by Google, CC BY 4.0, resized |
 | `web/dictionary.txt` | Main word list; `*` marks common words |
 | `web/custom-words.txt` | Words you have added |
 | `tools/build_words.py` | Downloads the sources and rebuilds `dictionary.txt` |

@@ -1,8 +1,8 @@
-"""Phòng chơi qua mạng.
+"""Networked game rooms.
 
-Server chỉ giữ danh sách sự kiện theo thứ tự (vào, rời, bắt đầu, đánh từ, chịu thua, nhắn tin)
-và đủ thông tin để liệt kê các phòng đang mở.
-Mỗi trình duyệt chạy lại cùng danh sách đó bằng logic.js nên luôn thấy cùng một ván.
+The server only keeps an ordered list of events (join, leave, start, word, give up, chat, reaction)
+and enough information to list the open rooms.
+Each browser replays that list with logic.js, so everyone always sees the same game.
 """
 import json
 import random
@@ -13,13 +13,16 @@ import unicodedata
 
 MAX_MEMBERS = 6
 MAX_ROOMS = 50
-MEMBER_TIMEOUT = 75  # giây; tab chạy nền có thể chỉ hỏi server mỗi phút một lần
+MEMBER_TIMEOUT = 75  # seconds; a background tab may poll only once a minute
 ROOM_TIMEOUT = 600
-AWAY_GRACE = 5  # giây chờ quay lại sau khi trang bị đóng (tải lại trang thì kịp), quá thì xử thua
+AWAY_GRACE = 5  # seconds to come back after the page is closed (enough for a reload), then the player loses
 CODE_CHARS = "ABCDEGHKLMNPQRSTUVXY"
 CHAT_LENGTH = 200
-CHAT_GAP = 0.5  # giây giữa hai tin của một người
-MAX_CHAT = 500  # mỗi phòng, để danh sách sự kiện không phình mãi
+CHAT_GAP = 0.5  # seconds between two messages from one person
+MAX_CHAT = 500  # per room, so the event list cannot grow forever
+EMOTIONS = ("clap", "laugh", "angry", "cry", "wow", "love")
+THROWS = ("tomato", "egg", "snowball", "flower", "shoe")  # must be thrown at another player
+MAX_REACTIONS = 1000
 
 
 class RoomError(Exception):
@@ -29,7 +32,7 @@ class RoomError(Exception):
 
 
 def clean_word(word):
-    """Chuẩn hoá từ 2 tiếng, trả về None nếu không hợp lệ."""
+    """Normalize a 2-syllable word, returning None if it is invalid."""
     if not isinstance(word, str) or len(word) > 40:
         return None
     parts = unicodedata.normalize("NFC", word).lower().split()
@@ -37,10 +40,10 @@ def clean_word(word):
 
 
 def clean_message(text):
-    """Gộp về một dòng và cắt bớt, trả về None nếu không còn gì."""
+    """Collapse to one line and truncate, returning None if nothing is left."""
     if not isinstance(text, str):
         return None
-    text = text.encode("utf-8", "ignore").decode("utf-8")  # bỏ ký tự hỏng làm server không gửi lại được
+    text = text.encode("utf-8", "ignore").decode("utf-8")  # drop broken characters that would stop the server from sending it back
     return " ".join(text.split())[:CHAT_LENGTH] or None
 
 
@@ -66,13 +69,13 @@ class Rooms:
         with self.lock:
             room = self._room(code)
             self._drop_silent(room)
-            room = self._room(code)  # chủ phòng vừa bị loại thì phòng đã đóng
+            room = self._room(code)  # the host was just removed, so the room is closed
             if len(room["members"]) >= MAX_MEMBERS:
                 raise RoomError(409)
             return self._add(code, name)
 
     def dump(self):
-        """Toàn bộ trạng thái để giữ qua lần khởi động lại. Gọi khi đang giữ self.lock."""
+        """The whole state, kept across a restart. Call while holding self.lock."""
         return json.dumps(self.rooms)
 
     def restore(self, data):
@@ -80,12 +83,12 @@ class Rooms:
             now = self.clock()
             self.rooms = json.loads(data)
             for room in self.rooms.values():
-                room["seen"] = now  # thời gian khởi động lại không tính là vắng mặt
+                room["seen"] = now  # restart time does not count as being away
                 for member in room["members"].values():
                     member["seen"] = now
 
     def listing(self):
-        """Các phòng còn người, mới tạo đứng trước."""
+        """Rooms that still have people, newest first."""
         with self.lock:
             result = []
             for code, room in reversed(self.rooms.items()):
@@ -111,12 +114,12 @@ class Rooms:
             player = member["id"]
             is_host = next(iter(room["members"].values()))["id"] == player
             kind = action.get("type")
-            if kind == "end":  # chủ phòng báo hết ván, chỉ để danh sách phòng hiện đúng
+            if kind == "end":  # the host reports the game is over, only so the room list is accurate
                 if is_host:
                     room["playing"] = False
                 return
-            if kind == "away":  # trang của một người đang đóng hoặc tải lại
-                # không thấy quay lại trong ít giây thì coi như đã rời
+            if kind == "away":  # someone's page is closing or reloading
+                # if they do not come back within a few seconds, they have left
                 member["seen"] = self.clock() - MEMBER_TIMEOUT + AWAY_GRACE
                 return
             if kind == "leave" and is_host:
@@ -131,7 +134,7 @@ class Rooms:
                 if not isinstance(letters, str) or len(letters) != 2 or not letters.isalpha():
                     raise RoomError(400)
                 event["letters"] = letters.lower()
-                # Server bốc thứ tự để mọi máy thấy giống nhau
+                # The server draws the order so every machine sees the same one
                 ids = [m["id"] for m in room["members"].values()]
                 event["order"] = random.sample(ids, len(ids))
                 if is_host and len(room["members"]) > 1:
@@ -140,16 +143,31 @@ class Rooms:
                 event["text"] = clean_message(action.get("text"))
                 if not event["text"]:
                     raise RoomError(400)
-                now = self.clock()
-                if 0 <= now - member.get("chatted", -CHAT_GAP) < CHAT_GAP or room.get("chats", 0) >= MAX_CHAT:
-                    raise RoomError(429)
-                member["chatted"] = now
-                room["chats"] = room.get("chats", 0) + 1
+                self._limit(room, member, "chats", MAX_CHAT)
+            elif kind == "react":
+                what, to = action.get("what"), action.get("to")
+                if what in THROWS:
+                    others = [m["id"] for m in room["members"].values() if m is not member]
+                    if type(to) is not int or to not in others:
+                        raise RoomError(400)
+                    event["to"] = to
+                elif what not in EMOTIONS:
+                    raise RoomError(400)
+                self._limit(room, member, "reactions", MAX_REACTIONS)
+                event["what"] = what
             elif kind == "leave":
                 del room["members"][token]
             elif kind != "giveup":
                 raise RoomError(400)
             room["events"].append(event)
+
+    def _limit(self, room, member, key, most):
+        """Block flooding: CHAT_GAP seconds between one person's messages, at most `most` per room."""
+        now = self.clock()
+        if 0 <= now - member.get(key, -CHAT_GAP) < CHAT_GAP or room.get(key, 0) >= most:
+            raise RoomError(429)
+        member[key] = now
+        room[key] = room.get(key, 0) + 1
 
     def _room(self, code):
         if code not in self.rooms:
@@ -159,7 +177,7 @@ class Rooms:
         return self.rooms[code]
 
     def _close(self, room):
-        """Chủ phòng đi thì đóng phòng. Giữ lại cái vỏ một lúc để người còn lại biết vì sao."""
+        """The host leaving closes the room. Keep an empty shell for a while so the others learn why."""
         room.update(closed=True, members={}, events=[], playing=False, seen=self.clock())
 
     def _member(self, room, token):
@@ -182,7 +200,7 @@ class Rooms:
 
     def _drop_silent(self, room):
         now = self.clock()
-        host = next(iter(room["members"]), None)  # đứng đầu danh sách nên được xét trước tiên
+        host = next(iter(room["members"]), None)  # first in the list, so checked before the others
         for token, member in list(room["members"].items()):
             if now - member["seen"] > MEMBER_TIMEOUT:
                 if token == host:

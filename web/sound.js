@@ -1,6 +1,6 @@
-// Hiệu ứng âm thanh tạo bằng Web Audio, không cần file.
+// Sound effects made with Web Audio, no files needed.
 
-// Mỗi nốt: [tần số Hz, bắt đầu (giây), độ dài (giây)]
+// Each note: [frequency in Hz, start (s), duration (s)]
 const SOUNDS = {
   turn: { type: "triangle", volume: 0.25, notes: [[659, 0, 0.12], [880, 0.12, 0.22]] },
   correct: { type: "sine", volume: 0.3, notes: [[523, 0, 0.09], [659, 0.08, 0.09], [784, 0.16, 0.2]] },
@@ -19,7 +19,7 @@ export function setMuted(value) {
   localStorage.setItem(STORAGE_KEY, value ? "1" : "0");
 }
 
-// Trình duyệt chỉ cho phát tiếng sau khi người dùng đã bấm hoặc gõ.
+// Browsers only allow sound after the user has clicked or typed.
 export function unlock() {
   context ??= new AudioContext();
   if (context.state === "suspended") context.resume();
@@ -28,7 +28,7 @@ export function unlock() {
 export function play(name) {
   if (muted || context?.state !== "running") return;
   const { type, volume, notes } = SOUNDS[name];
-  const start = Math.max(context.currentTime, freeAt); // xếp hàng để hai tiếng không đè nhau
+  const start = Math.max(context.currentTime, freeAt); // queued so two sounds do not overlap
   for (const [frequency, at, length] of notes) {
     const oscillator = context.createOscillator();
     const gain = context.createGain();

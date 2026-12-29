@@ -1,5 +1,5 @@
-// Nền phong cảnh mùa đông kiểu pixel art: trời đêm, núi tuyết, rừng thông, suối.
-// Vẽ ở độ phân giải thấp rồi phóng to cho ra nét pixel. Chế độ sáng là cùng cảnh đó vào ban ngày.
+// Pixel art winter landscape: night sky, snowy mountains, pine forest, stream.
+// Drawn at low resolution and scaled up for the pixel look. Light mode is the same scene by day.
 
 const PALETTES = {
   dark: {
@@ -32,9 +32,9 @@ const PALETTES = {
   },
 };
 
-// Đỉnh núi chính: vị trí ngang (theo bề rộng), độ cao đỉnh (theo chiều cao, càng nhỏ càng cao)
+// Main peaks: horizontal position (of width), summit height (of height, smaller is higher)
 const PEAKS = [[0.02, 0.42], [0.17, 0.37], [0.31, 0.45], [0.45, 0.39], [0.6, 0.25], [0.73, 0.38], [0.84, 0.15], [1, 0.35]];
-// Cây thông: vị trí ngang, gốc cây, chiều cao (đều tính theo tỉ lệ)
+// Pine trees: horizontal position, base, height (all as ratios)
 const TREES = [
   [0.19, 0.79, 0.24], [0.8, 0.8, 0.26], [0.06, 0.8, 0.46], [0.94, 0.81, 0.42], [0.235, 0.83, 0.17],
   [0.11, 0.87, 0.5], [0.87, 0.91, 0.64], [0.15, 0.92, 0.33], [0.015, 0.97, 0.76], [0.975, 0.96, 0.6],
@@ -51,7 +51,7 @@ const ctx = canvas.getContext("2d");
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const dither = (x, y) => (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
 
-// Số "ngẫu nhiên" cố định theo tọa độ, nên vẽ lại vẫn ra đúng cảnh cũ
+// "Random" numbers fixed by coordinates, so a redraw gives the same scene
 function hash(x, y = 0) {
   let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -80,7 +80,7 @@ function drawSky(W, H, p) {
   for (let y = 0; y < H; y++) {
     const at = clamp(y / (H * 0.6), 0, 1) * last;
     const i = Math.min(Math.floor(at), last - 1);
-    const mix = clamp((at - i - 0.3) / 0.4, 0, 1); // dải màu phẳng, chỉ chấm lẫn ở mép
+    const mix = clamp((at - i - 0.3) / 0.4, 0, 1); // flat color bands, dithered only at the edges
     for (let x = 0; x < W; x++) dot(x, y, p.sky[mix > dither(x, y) ? i + 1 : i]);
   }
   if (p.star) {
@@ -103,7 +103,7 @@ function drawSky(W, H, p) {
 
 function drawMountains(W, H, p) {
   const base = Math.round(H * 0.7);
-  // Dãy núi xa mờ phía sau
+  // Faint mountain range at the back
   for (let x = 0; x < W; x++) {
     const top = H * (0.4 + noise(x / 23 + 3) * 0.16 + noise(x / 6) * 0.03);
     ctx.fillStyle = p.far;
@@ -118,10 +118,10 @@ function drawMountains(W, H, p) {
       if (y < top) [top, peak] = [y, q];
     }
     top = Math.round(Math.min(top + (noise(x / 6) - 0.5) * H * 0.05 + (noise(x / 2) - 0.5) * 3, H * 0.6));
-    const tall = peak[1] < 0.3; // chỉ mấy đỉnh cao bắt nhiều nắng
+    const tall = peak[1] < 0.3; // only the tall peaks catch much sun
     for (let y = top; y < base; y++) {
       const depth = (y - top) / H;
-      // Sống núi chạy ngoằn ngoèo từ đỉnh xuống, chia sườn hứng sáng và sườn khuất
+      // A ridge zigzags down from the summit, splitting the lit slope from the shaded one
       const spine = peak[0] * W + (y - peak[1] * H) * 0.3 + (noise(y / 5, peak[0] * 50) - 0.5) * 9;
       const lit = x < spine;
       const bend = (noise(x / 7, y / 7) - 0.5) * 11 + (noise(x / 2.5, y / 2.5) - 0.5) * 4;
@@ -134,13 +134,13 @@ function drawMountains(W, H, p) {
       } else {
         color = p.peak[streak > 0.66 && depth < 0.16 ? 2 : streak > 0.46 ? 1 : 0];
       }
-      if ((y - (base - H * 0.17)) / (H * 0.17) > dither(x, y)) color = p.sky[4]; // sương chân núi
+      if ((y - (base - H * 0.17)) / (H * 0.17) > dither(x, y)) color = p.sky[4]; // mist at the foot of the mountains
       dot(x, y, color);
     }
   }
 }
 
-// Đồi rừng tối, cao ở hai bên và trũng ở giữa, mép răng cưa như ngọn thông
+// Dark forested hills, high at the sides and low in the middle, edges jagged like treetops
 function drawHills(W, H, p) {
   [[0.63, 0.13, p.hill[0], 5], [0.695, 0.09, p.hill[1], 7]].forEach(([level, rise, color, tooth], layer) => {
     for (let x = 0; x < W; x++) {
@@ -172,7 +172,7 @@ function drawGround(W, H, p) {
       dot(x, y, color);
     }
   }
-  // Hai gò tuyết phía trước
+  // Two snow mounds in front
   for (let x = 0; x < W; x++) {
     const edge = Math.min(x, W - 1 - x) / (W * 0.37);
     if (edge >= 1) continue;
@@ -188,7 +188,7 @@ function drawGround(W, H, p) {
   }
 }
 
-// Vệt tuyết vun quanh chân cây, chân đá
+// Snow banked around the foot of trees and rocks
 function drawDrift(cx, cy, half, p) {
   for (let dx = -half; dx <= half; dx++) {
     const rise = (1 - (dx / half) ** 2) * half * 0.22 + (noise((cx + dx) / 3, cy) - 0.5) * 2;
@@ -220,12 +220,12 @@ function drawPine(cx, base, height, p) {
   ctx.fillRect(Math.round(cx - height * 0.025), Math.round(base - height * 0.12), Math.max(2, height * 0.05), height * 0.14);
   for (let row = 0; row < height * 0.95; row++) {
     const y = Math.round(base - height + row);
-    const f = (row % tier) / tier; // 0 ở đầu tầng lá, gần 1 ở chỗ xòe rộng nhất
+    const f = (row % tier) / tier; // 0 at the top of a tier, near 1 where it is widest
     const half = (row / height) * height * 0.23 * (0.5 + 0.75 * f) + 0.5;
     for (let dx = Math.floor(-half - 2); dx <= half + 2; dx++) {
       const reach = half + (hash(Math.round(cx) + dx, y) - 0.5) * 3;
       if (Math.abs(dx) > reach) continue;
-      // Tầng lá dưới cùng rủ răng cưa, không cắt ngang thành đường thẳng
+      // The bottom tier hangs jagged instead of being cut into a straight line
       if (row > height * (0.8 + noise((cx + dx) / 2.2, base) * 0.15)) continue;
       let color = p.pine[dx < 0 && noise((cx + dx) / 2, y / 2) > 0.4 ? 1 : 0];
       const clump = noise((cx + dx) / 2.5, y / 1.6);
@@ -249,7 +249,7 @@ function draw() {
   drawMountains(W, H, p);
   drawHills(W, H, p);
   drawGround(W, H, p);
-  const unit = Math.min(H, W * 0.85); // màn hình dọc thì cây và đá nhỏ lại cho khỏi choán chỗ
+  const unit = Math.min(H, W * 0.85); // on portrait screens trees and rocks shrink so they do not crowd the view
   for (const [x, y, r] of ROCKS) drawRock(Math.round(x * W), Math.round(y * H), Math.max(3, Math.round((r * unit) / 200)), p);
   for (const [x, base, height] of TREES) drawPine(Math.round(x * W), base * H, height * unit, p);
 }

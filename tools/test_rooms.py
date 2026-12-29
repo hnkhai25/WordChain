@@ -52,7 +52,7 @@ class RoomsTest(unittest.TestCase):
         self.assertEqual(self.rooms.listing(), [])
 
     def test_room_closes_when_host_leaves(self):
-        self.rooms.act(self.code, self.b["token"], {"type": "leave"})  # khách đi thì phòng vẫn còn
+        self.rooms.act(self.code, self.b["token"], {"type": "leave"})  # a guest leaving keeps the room open
         self.assertEqual(self.events(self.a)[-1], {"type": "leave", "id": 2})
         self.b = self.rooms.join(self.code, "B")
         self.rooms.act(self.code, self.a["token"], {"type": "leave"})
@@ -65,17 +65,31 @@ class RoomsTest(unittest.TestCase):
     def test_closing_the_page(self):
         self.rooms.act(self.code, self.a["token"], {"type": "away"})
         self.now = AWAY_GRACE - 1
-        self.events(self.a)  # tải lại trang: quay lại kịp thì phòng còn
+        self.events(self.a)  # page reload: back in time, so the room stays
         self.now = AWAY_GRACE + 2
         self.assertEqual(len(self.events(self.b)), 2)
-        self.rooms.act(self.code, self.b["token"], {"type": "away"})  # khách đóng tab thì bị loại
+        self.rooms.act(self.code, self.b["token"], {"type": "away"})  # a guest closing the tab is removed
         self.now += AWAY_GRACE + 1
         self.assertEqual(self.events(self.a)[-1], {"type": "leave", "id": 2})
         self.assertEqual(self.status(self.events, self.b), 403)
         self.b = self.rooms.join(self.code, "B")
-        self.rooms.act(self.code, self.a["token"], {"type": "away"})  # chủ đóng tab thì đóng phòng
+        self.rooms.act(self.code, self.a["token"], {"type": "away"})  # the host closing the tab closes the room
         self.now += AWAY_GRACE + 1
         self.assert_closed()
+
+    def test_reactions(self):
+        def react(who, **action):
+            self.rooms.act(self.code, who["token"], {"type": "react", **action})
+
+        react(self.a, what="tomato", to=2)
+        self.assertEqual(self.events(self.b)[-1], {"type": "react", "id": 1, "to": 2, "what": "tomato"})
+        self.assertEqual(self.status(lambda: react(self.a, what="clap")), 429)
+        react(self.b, what="clap", to=99)  # an emotion needs no target
+        self.assertEqual(self.events(self.a)[-1], {"type": "react", "id": 2, "what": "clap"})
+        self.now = 1
+        for bad in ({"what": "bom"}, {"what": ["egg"]}, {}, {"what": "egg"}, {"what": "egg", "to": 1},
+                    {"what": "egg", "to": 9}, {"what": "egg", "to": True}):
+            self.assertEqual(self.status(lambda: react(self.a, **bad)), 400, bad)
 
     def test_chat(self):
         def say(who, text):
@@ -84,7 +98,7 @@ class RoomsTest(unittest.TestCase):
         say(self.b, "  chào \n cả   nhà ")
         self.assertEqual(self.events(self.a)[-1], {"type": "chat", "id": 2, "text": "chào cả nhà"})
         self.assertEqual(self.status(say, self.b, "liên tục"), 429)
-        say(self.a, "x" * 500)  # người khác không bị chặn theo
+        say(self.a, "x" * 500)  # others are not blocked by it
         self.assertEqual(len(self.events(self.a)[-1]["text"]), 200)
         self.now = 1
         for text in ("   ", None, 5, "\ud800"):
@@ -97,7 +111,7 @@ class RoomsTest(unittest.TestCase):
 
         entry = {"code": self.code, "host": "An", "players": 2, "full": False, "playing": False}
         self.assertEqual(self.rooms.listing(), [entry])
-        act(self.b, type="start", letters="ch")  # không phải chủ phòng
+        act(self.b, type="start", letters="ch")  # not the host
         self.assertFalse(self.rooms.listing()[0]["playing"])
         act(self.a, type="start", letters="ch")
         self.assertTrue(self.rooms.listing()[0]["playing"])

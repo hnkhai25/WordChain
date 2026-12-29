@@ -87,7 +87,7 @@ test("người chơi tự chấp nhận từ", () => {
   const d = buildDictionary("cá heo\ncơ hội");
   const g = new Game(d, "ch", two);
   assert.ok(g.isUnknown("cơm hến"));
-  assert.ok(!g.isUnknown("ăn cơm")); // sai chữ cái đầu
+  assert.ok(!g.isUnknown("ăn cơm")); // wrong first letters
   assert.equal(g.accept("cơm hến"), null);
   assert.match(g.accept("cơm hến"), /đã được dùng/);
   assert.match(g.accept("ăn cơm"), /bắt đầu/);
@@ -109,14 +109,14 @@ test("Wikipedia: hai tiếng phải đi liền nhau", () => {
   const isWord = (w) => dict.words.has(wordKey(w));
   assert.ok(!hasPhrase("trang trí công phu sắc sảo", "phu sắc", isWord));
   assert.ok(!hasPhrase("chạm khắc công phu sắc nét", "phu sắc", isWord));
-  assert.ok(hasPhrase("chứ còn giả ngu đần như", "giả ngu", isWord)); // tiếng phía sau ghép được thành từ thì vẫn nhận
+  assert.ok(hasPhrase("chứ còn giả ngu đần như", "giả ngu", isWord)); // still accepted when the next syllable forms a word of its own
 });
 
 test("cụm có hư từ không được tự tính", async () => {
   for (const w of ["lông không", "của tôi", "là một", "con không"]) {
     assert.ok(hasFunctionWord(w), w);
     assert.ok(!isKnown(dict, w), w);
-    assert.equal(await isOnWiki(w), false, w); // trả về ngay, không gọi mạng
+    assert.equal(await isOnWiki(w), false, w); // returns at once, no network call
   }
   for (const w of ["giả ngu", "ham chơi", "cá viên"]) assert.ok(!hasFunctionWord(w), w);
   assert.ok(isKnown(dict, "không khí"));

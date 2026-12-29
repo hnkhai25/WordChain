@@ -1,8 +1,8 @@
-// Tuyết rơi và đọng lại ở mọi màn hình, vẽ trên một lớp phủ màn hình không chặn chuột.
+// Snow falls and piles up on every screen, drawn on an overlay that does not block the mouse.
 
-const STEP = 4; // bề rộng mỗi cột tuyết đọng (px)
-const SPREAD = [0.2, 0.5, 0.8, 1, 0.8, 0.5, 0.2]; // một bông rơi xuống bồi cả mấy cột quanh nó
-const DEPOSIT = 1.2; // lớn hơn thì tuyết dày lên nhanh hơn
+const STEP = 4; // width of each pile column (px)
+const SPREAD = [0.2, 0.5, 0.8, 1, 0.8, 0.5, 0.2]; // one landing flake builds up the columns around it
+const DEPOSIT = 1.2; // larger makes the snow pile up faster
 
 const canvas = document.createElement("canvas");
 canvas.id = "snow";
@@ -12,19 +12,19 @@ const ctx = canvas.getContext("2d");
 
 let last = 0;
 let flakes = [];
-let heights = []; // độ dày tuyết đọng ở từng cột
+let heights = []; // snow depth per column
 
-const maxHeight = () => Math.min(72, innerHeight * 0.1); // không để tuyết che bàn chơi
+const maxHeight = () => Math.min(72, innerHeight * 0.1); // keep the snow from covering the board
 
 function newFlake(y) {
-  const r = 4 + Math.random() * 6; // độ dài một cánh
+  const r = 4 + Math.random() * 6; // length of one arm
   return {
     x: Math.random() * innerWidth, y: y ?? -r, r, speed: 20 + r * 5, phase: Math.random() * 2 * Math.PI,
     angle: Math.random() * Math.PI, spin: Math.random() - 0.5,
   };
 }
 
-// Bông tuyết 6 cánh, mỗi cánh có hai nhánh con
+// Six-armed snowflake, each arm with two side branches
 function drawFlake({ x, y, r, angle }) {
   ctx.lineWidth = Math.max(1.1, r * 0.18);
   ctx.beginPath();
@@ -49,7 +49,7 @@ function resize() {
   ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
   const count = Math.min(90, Math.round((innerWidth * innerHeight) / 14000));
   flakes = Array.from({ length: count }, () => newFlake(Math.random() * innerHeight));
-  // Đổi cỡ cửa sổ thì giữ lại phần tuyết đã đọng
+  // Keep the piled snow when the window is resized
   heights = Array.from({ length: Math.ceil(innerWidth / STEP) + 1 }, (_, i) => Math.min(heights[i] || 0, maxHeight()));
 }
 
@@ -60,7 +60,7 @@ function land(flake) {
   SPREAD.forEach((weight, i) => {
     const c = middle + i - (SPREAD.length >> 1);
     if (c < 0 || c >= heights.length) return;
-    // càng gần mức tối đa càng bồi chậm, để mặt tuyết vẫn nhấp nhô
+    // builds more slowly near the maximum, so the surface stays uneven
     heights[c] += flake.r * DEPOSIT * weight * Math.max(0, 1 - heights[c] / maxHeight());
   });
 }
@@ -74,10 +74,10 @@ function drawPile() {
 }
 
 function draw(now) {
-  const seconds = Math.min((now - last) / 1000, 0.05); // quay lại tab thì tuyết không nhảy cóc
+  const seconds = Math.min((now - last) / 1000, 0.05); // no sudden jump after returning to the tab
   last = now;
   ctx.clearRect(0, 0, innerWidth, innerHeight);
-  ctx.fillStyle = ctx.strokeStyle = getComputedStyle(canvas).color; // đổi theo giao diện sáng / tối
+  ctx.fillStyle = ctx.strokeStyle = getComputedStyle(canvas).color; // follows the light / dark theme
   ctx.lineCap = "round";
   for (const f of flakes) {
     f.y += f.speed * seconds;
@@ -96,4 +96,4 @@ function draw(now) {
 addEventListener("resize", resize);
 resize();
 last = performance.now();
-requestAnimationFrame(draw); // tuyết rơi suốt từ lúc mở trang; tab bị ẩn thì trình duyệt tự tạm dừng
+requestAnimationFrame(draw); // snow falls from the moment the page opens; the browser pauses it in hidden tabs

@@ -1,8 +1,8 @@
-// Kiểm tra từ mà từ điển không có bằng cách tìm trên Wikipedia tiếng Việt.
+// Checks a word missing from the dictionary by searching Vietnamese Wikipedia.
 import { hasFunctionWord, wordKey } from "./logic.js";
 
-// Chỉ nhận khi hai tiếng thật sự đi liền nhau: bỏ "quả, thịt" và "Toy-Con Bàn phím".
-// Cũng bỏ chỗ tiếng đầu đã thuộc từ đứng trước, như "phu sắc" trong "công phu sắc nét". isWord tra từ điển.
+// Only counts when the two syllables really are adjacent: rejects "quả, thịt" and "Toy-Con Bàn phím".
+// Also rejects a first syllable belonging to the word before it, as "phu sắc" in "công phu sắc nét". isWord looks up the dictionary.
 export function hasPhrase(text, word, isWord = () => false) {
   const target = wordKey(word);
   const tokens = [...text.matchAll(/\p{L}+/gu)];
@@ -20,9 +20,9 @@ export function hasPhrase(text, word, isWord = () => false) {
 const plainText = (html) => new DOMParser().parseFromString(html, "text/html").body.textContent;
 const cache = new Map();
 
-// Ném lỗi khi mất mạng hay bị giới hạn.
+// Throws when offline or rate limited.
 export async function isOnWiki(word, isWord) {
-  if (hasFunctionWord(word)) return false; // để người chơi tự quyết
+  if (hasFunctionWord(word)) return false; // let the player decide
   const key = wordKey(word);
   if (cache.has(key)) return cache.get(key);
   const params = new URLSearchParams({

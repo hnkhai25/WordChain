@@ -1,6 +1,6 @@
 #!/bin/sh
-# Chạy game trên server Linux:  sh server.sh start | stop | restart | status
-# Đổi cổng: PORT=9000 sh server.sh start
+# Run the game on a Linux server:  sh server.sh start | stop | restart | status
+# Change the port: PORT=9000 sh server.sh start
 cd "$(dirname "$0")" || exit 1
 PORT=${PORT:-8025}
 PIDFILE=server.pid
