@@ -48,7 +48,7 @@ Only step 2 needs an internet connection, and it sends the word being checked to
 3. Friends open the game and pick your room from the list of open rooms, or use the link shown in the room. They only need a browser. Anyone who joins during a game watches it and plays from the next round.
 4. Once everyone has joined, the host picks the letters and starts the game.
 
-Reloading the page keeps you in the room. The room closes for everyone when the host leaves, about 10 seconds after the host closes the page, or about 75 seconds after the host loses the connection. A guest who disconnects is removed after about 75 seconds. Rooms live in memory, so stopping the server closes them.
+Reloading the page keeps you in the room. A player who closes the page is removed after about 5 seconds and loses the current game; a player who loses the connection is removed after about 75 seconds. The room closes for everyone when the host leaves or is removed. Rooms live in memory, so stopping the server closes them.
 
 If friends cannot open the link, the firewall on the host computer may be blocking the connection. The game has no password and does not encrypt traffic, so use this only on a network you trust.
 

@@ -55,14 +55,18 @@ class RoomsTest(unittest.TestCase):
         self.now = MEMBER_TIMEOUT + 1
         self.assert_closed()
 
-    def test_host_closing_the_page(self):
+    def test_closing_the_page(self):
         self.rooms.act(self.code, self.a["token"], {"type": "away"})
         self.now = AWAY_GRACE - 1
         self.events(self.a)  # tải lại trang: quay lại kịp thì phòng còn
         self.now = AWAY_GRACE + 2
         self.assertEqual(len(self.events(self.b)), 2)
-        self.rooms.act(self.code, self.b["token"], {"type": "away"})  # khách thì không bị rút ngắn
-        self.rooms.act(self.code, self.a["token"], {"type": "away"})
+        self.rooms.act(self.code, self.b["token"], {"type": "away"})  # khách đóng tab thì bị loại
+        self.now += AWAY_GRACE + 1
+        self.assertEqual(self.events(self.a)[-1], {"type": "leave", "id": 2})
+        self.assertEqual(self.status(self.events, self.b), 403)
+        self.b = self.rooms.join(self.code, "B")
+        self.rooms.act(self.code, self.a["token"], {"type": "away"})  # chủ đóng tab thì đóng phòng
         self.now += AWAY_GRACE + 1
         self.assert_closed()
 

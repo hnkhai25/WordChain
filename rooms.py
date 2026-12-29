@@ -14,7 +14,7 @@ MAX_MEMBERS = 6
 MAX_ROOMS = 50
 MEMBER_TIMEOUT = 75  # giây; tab chạy nền có thể chỉ hỏi server mỗi phút một lần
 ROOM_TIMEOUT = 600
-AWAY_GRACE = 8  # giây chờ chủ phòng quay lại sau khi trang bị đóng (tải lại trang thì kịp)
+AWAY_GRACE = 5  # giây chờ quay lại sau khi trang bị đóng (tải lại trang thì kịp), quá thì xử thua
 CODE_CHARS = "ABCDEGHKLMNPQRSTUVXY"
 CHAT_LENGTH = 200
 CHAT_GAP = 0.5  # giây giữa hai tin của một người
@@ -115,8 +115,8 @@ class Rooms:
                     room["playing"] = False
                 return
             if kind == "away":  # trang của một người đang đóng hoặc tải lại
-                if is_host:  # không thấy quay lại trong ít giây thì coi như đã ngắt
-                    member["seen"] = self.clock() - MEMBER_TIMEOUT + AWAY_GRACE
+                # không thấy quay lại trong ít giây thì coi như đã rời
+                member["seen"] = self.clock() - MEMBER_TIMEOUT + AWAY_GRACE
                 return
             if kind == "leave" and is_host:
                 return self._close(room)
