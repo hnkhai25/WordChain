@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Game, buildDictionary, candidates, groupOf, hasFunctionWord, initialsOf, isKnown, parseSyllables, suggestLetters, wordKey } from "../web/logic.js";
+import { Game, buildDictionary, candidates, groupOf, hasFunctionWord, initialsOf, isKnown, suggestLetters, wordKey } from "../web/logic.js";
 import { hasPhrase, isOnWiki } from "../web/wiki.js";
 
 const read = (f) => readFileSync(new URL(`../web/${f}`, import.meta.url), "utf8");
-const dict = buildDictionary(read("dictionary.txt"), parseSyllables(read("classifiers.txt")), parseSyllables(read("nouns.txt")));
+const dict = buildDictionary(read("dictionary.txt"));
 const two = [{ name: "A" }, { name: "B" }];
 
 test("chữ cái đầu: bỏ dấu thanh, giữ chữ riêng", () => {
@@ -79,9 +79,8 @@ test("đề máy ra đúng nhóm đã chọn", () => {
   }
 });
 
-test("luật ghép: từ chỉ loại + danh từ", () => {
-  for (const w of ["khúc vải", "con hổ", "quả cam", "miếng thịt", "con gà"]) assert.ok(isKnown(dict, w), w);
-  for (const w of ["khúc đẹp", "vải khúc", "ăn cơm", "con hỗ"]) assert.ok(!isKnown(dict, w), w);
+test("không tự ghép từ ngoài từ điển", () => {
+  for (const w of ["rổ máu", "bàn máu", "con hỗ"]) assert.ok(!isKnown(dict, w), w);
 });
 
 test("người chơi tự chấp nhận từ", () => {

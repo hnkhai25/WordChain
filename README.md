@@ -21,6 +21,8 @@ Your browser opens http://localhost:8025. Press `Ctrl+C` in the terminal to stop
 
 You can type the two letters yourself or let the game suggest a pair. Suggestions come from the group you pick, based on how many dictionary words the pair has: easy (200 or more), medium (100–199) or hard (under 100). Only pairs with at least 5 common words are suggested. The group of the current pair is shown during the game. At the end, the game lists the dictionary words nobody used.
 
+The buttons in the top right corner switch between light and dark mode, turn the falling snow on or off, and mute the sounds. Your choices are remembered by the browser.
+
 ## Rules
 
 - A word must have exactly two syllables and can be used only once per game.
@@ -32,13 +34,12 @@ You can type the two letters yourself or let the game suggest a pair. Suggestion
 ## How words are checked
 
 1. **Dictionary:** about 48,000 two-syllable words, stored locally. Proper names are not included.
-2. **Classifier rule:** a classifier or unit followed by a one-syllable noun is accepted, such as *con hổ* (tiger) or *khúc vải* (piece of cloth). The rule checks the pattern, not the meaning, so some nonsense gets through.
-3. **Wikipedia:** for anything else, the game searches Vietnamese Wikipedia. If the two syllables appear side by side in an article, the word counts automatically. This check does not understand meaning either, so some nonsense can pass. Phrases containing a function word such as *không* (not) or *của* (of) are never accepted this way.
-4. **Players:** if Wikipedia has no match or cannot be reached, you can still accept the word with the "Vẫn tính từ này" (count it anyway) button.
+2. **Wikipedia:** for anything else, the game searches Vietnamese Wikipedia. If the two syllables appear side by side in an article, the word counts automatically. This check does not understand meaning either, so some nonsense can pass. Phrases containing a function word such as *không* (not) or *của* (of) are never accepted this way.
+3. **Players:** if Wikipedia has no match or cannot be reached, you can still accept the word with the "Vẫn tính từ này" (count it anyway) button.
 
-Words accepted in steps 3 and 4 are saved to `web/custom-words.txt`. By default only the computer running the server can save them. To undo one, delete its line and reload the page.
+Words accepted in steps 2 and 3 are saved to `web/custom-words.txt`. By default only the computer running the server can save them. To undo one, delete its line and reload the page.
 
-Only step 3 needs an internet connection, and it sends the word being checked to Wikipedia. The game still works offline without it.
+Only step 2 needs an internet connection, and it sends the word being checked to Wikipedia. The game still works offline without it.
 
 ## Playing on different devices
 
@@ -78,11 +79,11 @@ This copies the game to `~/wordchain` on the server and starts it if it is not r
 | `web/app.js` | User interface |
 | `web/room.js` | Browser side of the rooms |
 | `web/sound.js` | Sound effects for your turn, right and wrong answers |
+| `web/snow.js` | Falling snow while a game is in progress |
 | `web/wiki.js` | Wikipedia lookup |
 | `web/dictionary.txt` | Main word list; `*` marks common words |
 | `web/custom-words.txt` | Words you have added |
-| `web/classifiers.txt`, `web/nouns.txt` | Word lists for the classifier rule |
-| `tools/build_words.py` | Downloads the sources and rebuilds `dictionary.txt` and `nouns.txt` |
+| `tools/build_words.py` | Downloads the sources and rebuilds `dictionary.txt` |
 
 ## Tests
 
@@ -96,6 +97,5 @@ python tools/test_rooms.py
 ## Word list sources
 
 - `dictionary.txt`: [undertheseanlp/dictionary](https://github.com/undertheseanlp/dictionary) (GPL-3.0) and [duyet/vietnamese-wordlist](https://github.com/duyet/vietnamese-wordlist) (GPL-2.0)
-- `nouns.txt`: [winstonleedev/tudien](https://github.com/winstonleedev/tudien), which does not state a license
 
 Check these terms before redistributing the word lists.

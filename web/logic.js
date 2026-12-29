@@ -27,13 +27,7 @@ export const hasFunctionWord = (w) => wordKey(w).split(" ").some((s) => FUNCTION
 export const initialsOf = (w) => tidy(w).split(" ").map((s) => stripTone(s)[0]).join("");
 
 // Mỗi dòng một từ, "*" ở đầu nghĩa là từ thông dụng, "#" là ghi chú.
-// Hai danh sách của luật ghép: từ chỉ loại + danh từ một tiếng ("khúc vải", "con hổ").
-export function parseSyllables(text) {
-  const lines = text.split("\n").filter((l) => !l.trim().startsWith("#"));
-  return new Set(lines.join(" ").split(/\s+/).filter(Boolean).map(wordKey));
-}
-
-export function buildDictionary(texts, classifiers = new Set(), nouns = new Set()) {
+export function buildDictionary(texts) {
   const words = new Map(); // key -> { key, text, common }
   const byInitials = new Map(); // "ch" -> [từ]
   for (const line of [].concat(texts).join("\n").split("\n")) {
@@ -49,15 +43,10 @@ export function buildDictionary(texts, classifiers = new Set(), nouns = new Set(
     if (!byInitials.has(ini)) byInitials.set(ini, []);
     byInitials.get(ini).push(entry);
   }
-  return { words, byInitials, classifiers, nouns };
+  return { words, byInitials };
 }
 
-export function isKnown(dict, text) {
-  const key = wordKey(text);
-  const [a, b] = key.split(" ");
-  return dict.words.has(key)
-    || (!hasFunctionWord(text) && dict.classifiers.has(a) && dict.nouns.has(b));
-}
+export const isKnown = (dict, text) => dict.words.has(wordKey(text));
 
 // Thêm từ người chơi tự chấp nhận, để các ván sau cũng nhận.
 export function addWord(dict, input) {

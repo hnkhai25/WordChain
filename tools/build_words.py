@@ -1,4 +1,4 @@
-"""Tạo web/dictionary.txt và web/nouns.txt từ các từ điển mã nguồn mở. Chỉ cần chạy lại khi muốn cập nhật."""
+"""Tạo web/dictionary.txt từ các từ điển mã nguồn mở. Chỉ cần chạy lại khi muốn cập nhật."""
 import json
 import unicodedata
 from pathlib import Path
@@ -6,7 +6,6 @@ from urllib.request import urlopen
 
 UTS = "https://raw.githubusercontent.com/undertheseanlp/dictionary/master/dictionary/words.txt"
 WORDLIST = "https://raw.githubusercontent.com/duyet/vietnamese-wordlist/master/"
-NOUNS = "https://raw.githubusercontent.com/winstonleedev/tudien/master/danhtu.txt"
 WEB = Path(__file__).parent.parent / "web"
 
 
@@ -42,9 +41,4 @@ header = [
 body = [("*" if w in common else "") + w for w in words]
 (WEB / "dictionary.txt").write_text("\n".join(header + body) + "\n", encoding="utf-8", newline="\n")
 
-# Danh từ một tiếng, chỉ giữ từ có trong cả 3 từ điển để bỏ bớt từ quá lạ
-nouns = sorted({w for w in map(clean, lines(NOUNS)) if w.isalpha() and w == w.lower() and len(uts.get(w, ())) == 3})
-header = ["# Danh từ một tiếng. Nguồn: github.com/winstonleedev/tudien. Tạo bởi tools/build_words.py."]
-(WEB / "nouns.txt").write_text("\n".join(header + nouns) + "\n", encoding="utf-8", newline="\n")
-print(f"{len(nouns)} nouns")
 print(f"{len(words)} words, {sum(w in common for w in words)} common")

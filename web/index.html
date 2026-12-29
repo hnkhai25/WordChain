@@ -5,10 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vua Tiếng Việt</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👑</text></svg>">
+<script>
+  // Đặt trước khi vẽ trang để không bị chớp sáng: theo lựa chọn đã lưu, chưa chọn thì theo máy.
+  document.documentElement.dataset.theme = localStorage.getItem("theme")
+    || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<button type="button" id="mute" aria-label="Tắt âm thanh" aria-pressed="false">🔊</button>
+<div id="tools">
+  <button type="button" id="theme" aria-label="Chế độ tối" title="Đổi sáng / tối" aria-pressed="false">🌙</button>
+  <button type="button" id="snow-toggle" aria-label="Tuyết rơi" title="Bật / tắt tuyết" aria-pressed="true">❄️</button>
+  <button type="button" id="mute" aria-label="Tắt âm thanh" title="Bật / tắt âm thanh" aria-pressed="false">🔊</button>
+</div>
 <main>
   <h1>Vua Tiếng Việt</h1>
   <p id="loading" role="status">Đang tải từ điển…</p>

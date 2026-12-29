@@ -1,7 +1,8 @@
-import { Game, buildDictionary, candidates, groupOf, initialsOf, parseSyllables, suggestLetters, tidy, wordKey } from "./logic.js";
+import { Game, buildDictionary, candidates, groupOf, initialsOf, suggestLetters, tidy, wordKey } from "./logic.js";
 import { isOnWiki } from "./wiki.js";
 import { Room } from "./room.js";
 import { isMuted, play, setMuted, unlock } from "./sound.js";
+import { isSnowEnabled, setSnowEnabled, setSnowing } from "./snow.js";
 
 const $ = (id) => document.getElementById(id);
 const MAX_PLAYERS = 6;
@@ -20,6 +21,7 @@ function el(tag, text, className) {
 
 function show(id) {
   for (const s of ["loading", "setup", "lobby", "play", "result"]) $(s).hidden = s !== id;
+  setSnowing(id === "play");
   if (id === "setup") refreshRooms();
 }
 
@@ -437,6 +439,29 @@ $("mute").onclick = () => { setMuted(!isMuted()); renderMute(); };
 renderMute();
 for (const type of ["pointerdown", "click", "keydown"]) document.addEventListener(type, unlock, true);
 
+function renderTheme() {
+  const dark = document.documentElement.dataset.theme === "dark";
+  $("theme").textContent = dark ? "☀️" : "🌙"; // hình của chế độ sẽ chuyển sang
+  $("theme").setAttribute("aria-pressed", dark);
+}
+$("theme").onclick = () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem("theme", next);
+  renderTheme();
+};
+// Chưa bấm chọn lần nào thì đổi theo máy
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
+  if (localStorage.getItem("theme")) return;
+  document.documentElement.dataset.theme = e.matches ? "dark" : "light";
+  renderTheme();
+});
+renderTheme();
+
+const renderSnow = () => $("snow-toggle").setAttribute("aria-pressed", isSnowEnabled());
+$("snow-toggle").onclick = () => { setSnowEnabled(!isSnowEnabled()); renderSnow(); };
+renderSnow();
+
 $("suggest").onclick = suggest;
 // Đổi nhóm là ra ngay cặp chữ mới của nhóm đó
 for (const radio of document.querySelectorAll("input[name=group]")) radio.onchange = suggest;
@@ -500,10 +525,8 @@ async function load(file, optional = false) {
 }
 
 async function loadDictionary() {
-  const [main, extra, classifiers, nouns] = await Promise.all([
-    load("dictionary.txt"), load("custom-words.txt", true), load("classifiers.txt", true), load("nouns.txt", true),
-  ]);
-  return buildDictionary([main, extra], parseSyllables(classifiers), parseSyllables(nouns));
+  const texts = await Promise.all([load("dictionary.txt"), load("custom-words.txt", true)]);
+  return buildDictionary(texts);
 }
 
 try {
