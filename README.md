@@ -11,7 +11,7 @@ You need Python 3. There is nothing else to install.
 - **Windows:** double-click `play.bat`.
 - **Any system:** run `python server.py`.
 
-Your browser opens http://localhost:8000. Press `Ctrl+C` in the terminal to stop the server. If port 8000 is taken, pick another one: `python server.py 8001`.
+Your browser opens http://localhost:8025. Press `Ctrl+C` in the terminal to stop the server. If port 8025 is taken, pick another one: `python server.py 8001`.
 
 ## Game modes
 

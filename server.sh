@@ -2,7 +2,7 @@
 # Chạy game trên server Linux:  sh server.sh start | stop | restart | status
 # Đổi cổng: PORT=9000 sh server.sh start
 cd "$(dirname "$0")" || exit 1
-PORT=${PORT:-8000}
+PORT=${PORT:-8025}
 PIDFILE=server.pid
 
 running() {
