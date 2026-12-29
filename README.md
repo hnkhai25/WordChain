@@ -77,6 +77,7 @@ This copies the game to `~/wordchain` on the server and (re)starts it. Then ever
 | `web/logic.js` | Game rules |
 | `web/app.js` | User interface |
 | `web/room.js` | Browser side of the rooms |
+| `web/sound.js` | Sound effects for your turn, right and wrong answers |
 | `web/wiki.js` | Wikipedia lookup |
 | `web/dictionary.txt` | Main word list; `*` marks common words |
 | `web/custom-words.txt` | Words you have added |

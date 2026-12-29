@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<button type="button" id="mute" aria-label="Tắt âm thanh" aria-pressed="false">🔊</button>
 <main>
   <h1>Vua Tiếng Việt</h1>
   <p id="loading" role="status">Đang tải từ điển…</p>
@@ -16,8 +17,8 @@
     <fieldset id="letters-field">
       <legend>Hai chữ cái</legend>
       <div class="letters">
-        <input id="letter1" class="tile" maxlength="1" aria-label="Chữ cái thứ nhất">
-        <input id="letter2" class="tile" maxlength="1" aria-label="Chữ cái thứ hai">
+        <input id="letter1" class="tile" autocomplete="off" aria-label="Chữ cái thứ nhất">
+        <input id="letter2" class="tile" autocomplete="off" aria-label="Chữ cái thứ hai">
         <button type="button" id="suggest">Máy đề xuất</button>
       </div>
       <p id="count" class="note" role="status"></p>

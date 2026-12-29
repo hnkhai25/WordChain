@@ -68,9 +68,10 @@ export class Room {
       const { events } = await res.json();
       for (const event of events) {
         if (this.closed) return;
-        await this.handlers.onEvent(event);
+        await this.handlers.onEvent(event, this.live);
         this.seen++;
       }
+      this.live = true; // lượt đầu chỉ là xem lại chuyện đã xảy ra
       this.handlers.onOffline(false);
     } catch (err) {
       if (this.closed) return;

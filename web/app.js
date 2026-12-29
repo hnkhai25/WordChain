@@ -1,11 +1,13 @@
 import { Game, buildDictionary, candidates, initialsOf, parseSyllables, suggestLetters, tidy } from "./logic.js";
 import { isOnWiki } from "./wiki.js";
 import { Room } from "./room.js";
+import { isMuted, play, setMuted, unlock } from "./sound.js";
 
 const $ = (id) => document.getElementById(id);
 const MAX_PLAYERS = 6;
 let dict, game, botTimer;
 let room = null; // khác null khi đang ở phòng chơi qua mạng
+let replaying = false; // đang xem lại sự kiện cũ của phòng thì không phát tiếng
 let lookup = 0; // tăng lên để bỏ qua kết quả Wikipedia về trễ
 
 function el(tag, text, className) {
@@ -108,6 +110,13 @@ function newGame() {
 
 // ---------- Trong ván ----------
 
+function sfx(name) {
+  if (!replaying) play(name);
+}
+
+// Người chơi này có đang dùng máy này không
+const isMine = (player) => !player.bot && (!room || player.you);
+
 function renderCards() {
   for (const p of game.players) {
     p.card.className = `player ${p.out ? "out" : p === game.current ? "active" : ""}`;
@@ -122,7 +131,7 @@ function setInputs(enabled) {
 function nextTurn() {
   if (game.over) return showResult();
   const { current } = game;
-  const mine = !current.bot && (!room || current.you);
+  const mine = isMine(current);
   renderCards();
   $("turn").textContent = current.bot ? "Máy đang nghĩ…"
     : current.you ? "Đến lượt bạn" : `Đến lượt ${current.name}`;
@@ -132,6 +141,7 @@ function nextTurn() {
   setInputs(mine);
   if (current.bot) botTimer = setTimeout(botTurn, 900);
   else if (mine) $("word").focus();
+  if (mine) sfx("turn");
 }
 
 function botTurn() {
@@ -145,7 +155,10 @@ function submitWord(input, accepted = false) {
   hideUnknown();
   const error = game.checkRules(input);
   $("error").textContent = error || "";
-  if (error) return $("word").select();
+  if (error) {
+    sfx("wrong");
+    return $("word").select();
+  }
   if (!accepted && game.isUnknown(input)) {
     $("word").select();
     return checkOnline(tidy(input));
@@ -158,6 +171,7 @@ function applyWord(input) {
   const player = game.current;
   if (game.isUnknown(input) ? game.accept(input) : game.play(input)) return;
   player.list.prepend(el("li", tidy(input))); // từ mới nhất nằm trên cùng
+  if (isMine(player)) sfx("correct");
   nextTurn();
 }
 
@@ -188,6 +202,7 @@ async function checkOnline(word) {
   $("checking").hidden = true;
   $("error").textContent = message;
   $("accept").hidden = false;
+  sfx("wrong");
 }
 
 // Tính từ và lưu vào custom-words.txt. Nếu server không cho máy này lưu (403), từ chỉ có hiệu lực tới khi tải lại.
@@ -264,7 +279,14 @@ function openRoom(newRoom) {
   $("lobby-letters").append($("letters-field"));
   showLobby();
   room.listen({
-    onEvent: applyEvent,
+    onEvent: async (event, live) => {
+      replaying = !live;
+      try {
+        await applyEvent(event);
+      } finally {
+        replaying = false;
+      }
+    },
     onOffline: (offline) => { $("offline").hidden = !offline; },
     onClosed: () => {
       closeRoom();
@@ -362,12 +384,24 @@ async function applyEvent(event) {
 
 // ---------- Khởi động ----------
 
+function renderMute() {
+  $("mute").textContent = isMuted() ? "🔇" : "🔊";
+  $("mute").setAttribute("aria-pressed", isMuted());
+}
+$("mute").onclick = () => { setMuted(!isMuted()); renderMute(); };
+renderMute();
+for (const type of ["pointerdown", "click", "keydown"]) document.addEventListener(type, unlock, true);
+
 $("suggest").onclick = suggest;
 $("add-player").onclick = addPlayer;
-// Mỗi ô đúng một chữ. maxlength không chặn được khi bộ gõ đang ghép chữ nên phải cắt lại ở đây.
+// Mỗi ô đúng một chữ: chữ mới gõ (ngay trước con trỏ) thay cho chữ cũ. Không dùng maxlength vì nó
+// chặn việc gõ đè khi chữ cũ không được bôi đen, và không có tác dụng khi bộ gõ đang ghép chữ.
 function clampLetter(input) {
-  const letter = letterOf(input).toUpperCase();
+  const onlyLetters = (s) => s.normalize("NFC").replace(/[^\p{L}]/gu, "");
+  const typed = onlyLetters(input.value.slice(0, input.selectionStart)).slice(-1) || onlyLetters(input.value)[0];
+  const letter = typed ? initialsOf(typed).toUpperCase() : "";
   if (input.value !== letter) input.value = letter;
+  if (document.activeElement === input) input.select(); // luôn bôi đen để gõ tiếp là thay
   updateCount();
 }
 for (const id of ["letter1", "letter2"]) {
@@ -377,19 +411,21 @@ for (const id of ["letter1", "letter2"]) {
     clampLetter(e.target);
   };
   $(id).addEventListener("compositionend", (e) => clampLetter(e.target));
-  $(id).onfocus = (e) => e.target.select();
-  $(id).onblur = (e) => clampLetter(e.target);
+  // Bôi đen cả khi bấm chuột, vì cú bấm đặt lại con trỏ sau khi focus
+  $(id).onfocus = $(id).onclick = (e) => e.target.select();
 }
+
 function updateMode() {
   const mode = selected("mode");
   $("bot-options").hidden = mode !== "bot";
   $("friend-options").hidden = mode !== "friends";
   $("online-options").hidden = mode !== "online";
-  $("letters-field").hidden = mode === "online"; // chủ phòng chọn chữ trong phòng
+  // Người tạo phòng chọn chữ luôn (vẫn đổi được trong phòng), người vào bằng mã thì không
+  $("letters-field").hidden = mode === "online" && $("code").value.trim() !== "";
   updateCount();
 }
 for (const radio of document.querySelectorAll("input[name=mode]")) radio.onchange = updateMode;
-$("code").oninput = updateCount;
+$("code").oninput = updateMode;
 $("setup").onsubmit = (e) => { e.preventDefault(); submitSetup(); };
 $("answer").onsubmit = (e) => { e.preventDefault(); submitWord($("word").value); };
 $("accept").onclick = () => acceptWord(tidy($("word").value));
