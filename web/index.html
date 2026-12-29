@@ -13,11 +13,11 @@
 </head>
 <body>
 <div id="tools">
-  <button type="button" id="theme" aria-label="Chế độ tối" title="Đổi sáng / tối" aria-pressed="false">🌙</button>
-  <button type="button" id="mute" aria-label="Tắt âm thanh" title="Bật / tắt âm thanh" aria-pressed="false">🔊</button>
+  <button type="button" id="theme" aria-label="Chế độ tối" title="Đổi sáng / tối" aria-pressed="false"><svg class="when-on" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><rect x="8" y="7" width="8" height="10"/><rect x="7" y="8" width="10" height="8"/><rect x="11" y="1" width="2" height="4"/><rect x="11" y="19" width="2" height="4"/><rect x="1" y="11" width="4" height="2"/><rect x="19" y="11" width="4" height="2"/><rect x="3" y="3" width="3" height="3"/><rect x="18" y="3" width="3" height="3"/><rect x="3" y="18" width="3" height="3"/><rect x="18" y="18" width="3" height="3"/></svg><svg class="when-off" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><rect x="8" y="3" width="6" height="3"/><rect x="5" y="6" width="6" height="3"/><rect x="3" y="9" width="6" height="6"/><rect x="5" y="15" width="8" height="3"/><rect x="17" y="15" width="4" height="3"/><rect x="8" y="18" width="10" height="3"/></svg></button>
+  <button type="button" id="mute" aria-label="Tắt âm thanh" title="Bật / tắt âm thanh" aria-pressed="false"><svg class="when-on" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><rect x="2" y="8" width="6" height="8"/><rect x="8" y="6" width="3" height="12"/><rect x="11" y="3" width="3" height="18"/><rect x="16" y="8" width="3" height="3"/><rect x="21" y="8" width="3" height="3"/><rect x="18" y="11" width="3" height="3"/><rect x="16" y="14" width="3" height="3"/><rect x="21" y="14" width="3" height="3"/></svg><svg class="when-off" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><rect x="2" y="8" width="6" height="8"/><rect x="8" y="6" width="3" height="12"/><rect x="11" y="3" width="3" height="18"/><rect x="17" y="8" width="2" height="8"/><rect x="21" y="5" width="2" height="14"/></svg></button>
 </div>
 <main>
-  <h1>Vua Tiếng Việt</h1>
+  <h1><svg viewBox="0 0 56 44" shape-rendering="crispEdges" aria-hidden="true"><path fill="#ffc978" d="M0 4h8v8h4v4h4v4h4v-8h4V0h8v12h4v8h4v-4h4v-4h4V4h8v32H0z"/><path fill="#d98f5c" d="M0 36h56v8H0z"/></svg>Vua Tiếng Việt <small id="version">v1.0</small></h1>
   <p id="loading" role="status">Đang tải từ điển…</p>
 
   <form id="setup" hidden autocomplete="off">
@@ -30,8 +30,8 @@
         <label><input type="radio" name="group" value="hard"><span>Khó · dưới 100</span></label>
       </div>
       <div class="letters">
-        <input id="letter1" class="tile" autocomplete="off" aria-label="Chữ cái thứ nhất">
-        <input id="letter2" class="tile" autocomplete="off" aria-label="Chữ cái thứ hai">
+        <span class="cap"><input id="letter1" class="tile" autocomplete="off" aria-label="Chữ cái thứ nhất"></span>
+        <span class="cap"><input id="letter2" class="tile" autocomplete="off" aria-label="Chữ cái thứ hai"></span>
         <button type="button" id="suggest">Máy đề xuất</button>
       </div>
       <p id="count" class="note" role="status"></p>

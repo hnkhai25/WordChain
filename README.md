@@ -80,6 +80,8 @@ This copies the game to `~/wordchain` on the server and starts it if it is not r
 | `web/room.js` | Browser side of the rooms |
 | `web/sound.js` | Sound effects for your turn, right and wrong answers |
 | `web/scene.js` | Pixel-art winter landscape behind the game, drawn in code |
+| `web/style.css`, `web/snowcap.svg` | Pixel-style panels and buttons, with snow along their top edges |
+| `web/VT323-Regular.ttf` | [VT323](https://github.com/google/fonts/tree/main/ofl/vt323) pixel font, SIL Open Font License (`web/VT323-OFL.txt`) |
 | `web/snow.js` | Snow that falls and piles up on every screen |
 | `web/wiki.js` | Wikipedia lookup |
 | `web/dictionary.txt` | Main word list; `*` marks common words |

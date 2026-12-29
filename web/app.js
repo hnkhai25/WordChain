@@ -432,7 +432,6 @@ async function applyEvent(event) {
 // ---------- Khởi động ----------
 
 function renderMute() {
-  $("mute").textContent = isMuted() ? "🔇" : "🔊";
   $("mute").setAttribute("aria-pressed", isMuted());
 }
 $("mute").onclick = () => { setMuted(!isMuted()); renderMute(); };
@@ -441,7 +440,6 @@ for (const type of ["pointerdown", "click", "keydown"]) document.addEventListene
 
 function renderTheme() {
   const dark = document.documentElement.dataset.theme === "dark";
-  $("theme").textContent = dark ? "☀️" : "🌙"; // hình của chế độ sẽ chuyển sang
   $("theme").setAttribute("aria-pressed", dark);
 }
 $("theme").onclick = () => {
