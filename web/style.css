@@ -136,7 +136,8 @@ main:has(#play:not([hidden])) { max-width: 1180px; }
 #right { grid-area: right; }
 .side { display: grid; gap: 32px; align-content: start; }
 .player { padding: 26px 20px 22px; }
-.player.active { outline: 4px solid var(--player); outline-offset: 6px; }
+/* Khung đậm cho người đến lượt, vẽ đè lên tuyết nên liền cả bốn cạnh */
+.player.active::after { content: ""; position: absolute; inset: -10px; border: 8px solid var(--player); box-shadow: 0 0 0 4px var(--edge), inset 0 0 0 2px var(--edge); pointer-events: none; }
 .player.out { opacity: .65; }
 .player.out .name { text-decoration: line-through; }
 .player h2 { color: var(--player); padding-bottom: 8px; border-bottom: 4px solid var(--player); display: flex; justify-content: space-between; gap: 12px; font-size: 32px; line-height: 1; margin: 0; }
