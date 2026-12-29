@@ -5,6 +5,7 @@ và đủ thông tin để liệt kê các phòng đang mở.
 Mỗi trình duyệt chạy lại cùng danh sách đó bằng logic.js nên luôn thấy cùng một ván.
 """
 import json
+import random
 import secrets
 import threading
 import time
@@ -130,6 +131,9 @@ class Rooms:
                 if not isinstance(letters, str) or len(letters) != 2 or not letters.isalpha():
                     raise RoomError(400)
                 event["letters"] = letters.lower()
+                # Server bốc thứ tự để mọi máy thấy giống nhau
+                ids = [m["id"] for m in room["members"].values()]
+                event["order"] = random.sample(ids, len(ids))
                 if is_host and len(room["members"]) > 1:
                     room["playing"] = True
             elif kind == "chat":

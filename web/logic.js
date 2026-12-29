@@ -82,7 +82,7 @@ export function suggestLetters(dict, group = "medium", exclude = "", random = Ma
   return good[Math.floor(random() * good.length)];
 }
 
-function shuffle(list, random) {
+export function shuffle(list, random = Math.random) {
   const a = [...list];
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));

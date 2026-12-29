@@ -25,6 +25,7 @@ The buttons in the top right corner switch between the night scene (dark mode, t
 
 ## Rules
 
+- The order of play is drawn at random at the start of every game. Each player keeps their own color.
 - A word must have exactly two syllables and can be used only once per game.
 - Diacritics are required: *cơ hội* counts, *co hoi* does not.
 - Tone marks are ignored when matching the starting letters, but D/Đ, A/Ă/Â, E/Ê, O/Ô/Ơ and U/Ư are different letters. *Ăn uống* starts with Ă and U.

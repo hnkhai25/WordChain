@@ -26,9 +26,16 @@ class RoomsTest(unittest.TestCase):
         self.rooms.act(self.code, self.a["token"], {"type": "start", "letters": "CH"})
         self.rooms.act(self.code, self.a["token"], {"type": "word", "word": " Cá  HEO "})
         self.assertEqual(self.events(self.a), self.events(self.b))
-        self.assertEqual(self.events(self.b, 2), [
-            {"type": "start", "id": 1, "letters": "ch"}, {"type": "word", "id": 1, "word": "cá heo"}])
+        start, word = self.events(self.b, 2)
+        self.assertEqual(sorted(start.pop("order")), [1, 2])
+        self.assertEqual(start, {"type": "start", "id": 1, "letters": "ch"})
+        self.assertEqual(word, {"type": "word", "id": 1, "word": "cá heo"})
         self.assertEqual([e["name"] for e in self.events(self.a)[:2]], ["An", "Người chơi 2"])
+
+    def test_turn_order_is_random(self):
+        for _ in range(60):
+            self.rooms.act(self.code, self.a["token"], {"type": "start", "letters": "ch"})
+        self.assertEqual({tuple(e["order"]) for e in self.events(self.a, 2)}, {(1, 2), (2, 1)})
 
     def test_rejects_bad_requests(self):
         self.assertEqual(self.status(self.rooms.join, "ZZZZ", "x"), 404)

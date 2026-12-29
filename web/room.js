@@ -18,6 +18,7 @@ export class Room {
   constructor({ code, token, id, links }) {
     Object.assign(this, { code, token, id, links });
     this.members = new Map(); // id -> tên, theo thứ tự vào phòng
+    this.colors = new Map(); // id -> số thứ tự màu
     this.seen = 0; // số sự kiện đã xử lý
   }
 

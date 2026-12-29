@@ -9,6 +9,8 @@
   --gold: #ffc978; --gold-hi: #ffe6b8; --gold-lo: #d98f5c; --gold-ink: #2a1a30;
   --mark: #2a4377; /* viền báo đang đến lượt, đang trỏ tới */
   --title: #1c2f5e; --title-shadow: #fff; --error: #9b1c16; --snow: #fff; color-scheme: light;
+  /* Màu người chơi: nắng, băng, đá, thông, hoàng hôn, hoa đào */
+  --c0: #8f5300; --c1: #0a648c; --c2: #b0361f; --c3: #176846; --c4: #6a3fb5; --c5: #a02a6d;
 }
 :root[data-theme=dark] {
   --bg: #161f48; --panel: #1a2355; --edge: #0a0f2b; --hi: #3a4c8f; --lo: #121943; --drop: rgb(6 9 30 / .5);
@@ -16,8 +18,11 @@
   --ink: #f0f4ff; --muted: #b9c8f2; --sel: #cbdcff; --sel-hi: #fff; --sel-lo: #96b0e8; --sel-ink: #141c46;
   --mark: #ffc978;
   --title: #ffdda0; --title-shadow: #0a0f2b; --error: #ffa79f; --snow: rgb(222 233 255 / .92); color-scheme: dark;
+  --c0: #ffc978; --c1: #8fd3ff; --c2: #ff9d8a; --c3: #8fe3b8; --c4: #c9adff; --c5: #ffabd5;
 }
 * { box-sizing: border-box; }
+.c0 { --player: var(--c0); } .c1 { --player: var(--c1); } .c2 { --player: var(--c2); }
+.c3 { --player: var(--c3); } .c4 { --player: var(--c4); } .c5 { --player: var(--c5); }
 [hidden] { display: none !important; }
 
 body { margin: 0; background: var(--bg); color: var(--ink); font: 22px/1.3 "VT323", monospace; font-synthesis: none; }
@@ -106,22 +111,24 @@ input.tile::selection { background: rgb(42 26 48 / .2); color: var(--gold-ink); 
 #room-code { letter-spacing: .1em; color: var(--mark); }
 #invite a { color: var(--mark); overflow-wrap: anywhere; }
 #members { padding-left: 1.2em; margin: 0 0 28px; overflow-wrap: anywhere; }
+#members li { color: var(--player); }
 #offline { color: var(--error); text-align: center; padding: 10px; margin: 0 0 24px; }
 
 /* Bàn chơi ở giữa, thẻ từ của người chơi chia đều hai bên */
 main:has(#play:not([hidden])) { max-width: 1180px; }
 #play { display: grid; grid-template: "left board right" auto "left chat right" 1fr / minmax(0, 1fr) minmax(0, 520px) minmax(0, 1fr); gap: 32px 40px; align-items: start; }
 #chat { grid-area: chat; z-index: 2; padding: 22px 16px 16px; } /* nổi trên lớp tuyết đọng */
+#chat-log, .player ol { scrollbar-width: thin; scrollbar-color: var(--btn-hi) transparent; }
 #chat-log { list-style: none; margin: 0 0 14px; padding: 0; height: clamp(140px, 100vh - 630px, 420px); overflow-y: auto; overflow-wrap: anywhere; }
 #chat-log:empty::before { content: "Chưa ai nói gì…"; color: var(--muted); }
-#chat-log strong { font-weight: 400; color: var(--mark); }
+#chat-log strong { font-weight: 400; color: var(--player, var(--mark)); }
 #chat-form { display: flex; gap: 18px; }
 #chat-text { flex: 1; }
 #board { grid-area: board; }
 #board .letters, #board > .row { justify-content: center; }
 #board > .row { flex-wrap: wrap; margin-top: 20px; }
 #play .tile { width: 104px; height: 104px; font-size: 84px; }
-#turn { display: block; text-align: center; font-size: 34px; margin: 20px 0 14px; overflow-wrap: anywhere; }
+#turn { display: block; color: var(--player); text-align: center; font-size: 34px; margin: 20px 0 14px; overflow-wrap: anywhere; }
 #checking { margin: 12px 0; text-align: center; color: var(--muted); }
 #error:empty:has(+ #checking:not([hidden])) { display: none; }
 #accept { display: block; margin: 0 auto 8px; }
@@ -129,23 +136,25 @@ main:has(#play:not([hidden])) { max-width: 1180px; }
 #right { grid-area: right; }
 .side { display: grid; gap: 32px; align-content: start; }
 .player { padding: 26px 20px 22px; }
-.player.active { outline: 4px solid var(--mark); outline-offset: 6px; }
+.player.active { outline: 4px solid var(--player); outline-offset: 6px; }
 .player.out { opacity: .65; }
 .player.out .name { text-decoration: line-through; }
-.player h2 { display: flex; justify-content: space-between; gap: 12px; font-size: 32px; line-height: 1; margin: 0; }
+.player h2 { color: var(--player); padding-bottom: 8px; border-bottom: 4px solid var(--player); display: flex; justify-content: space-between; gap: 12px; font-size: 32px; line-height: 1; margin: 0; }
 .player .name { min-width: 0; overflow-wrap: anywhere; }
-.player ol { list-style: none; padding: 0; margin: 0; }
-.player li { margin-top: 10px; padding: 4px 10px; font-size: 26px; background: var(--lo); overflow-wrap: anywhere; }
+/* Nhiều từ thì cuộn trong thẻ; mỗi bên càng nhiều người thì mỗi thẻ càng thấp */
+.player ol { list-style: none; padding: 0; margin: 0; overflow-y: auto; max-height: max(90px, (100vh - 200px) / var(--per-side, 1) - 110px); }
+.player li { margin-top: 10px; padding: 4px 10px 4px 14px; font-size: 26px; background: var(--lo); box-shadow: inset 4px 0 0 var(--player); overflow-wrap: anywhere; }
 @media (max-width: 900px) {
   #play { grid-template: "board board" "chat chat" "left right" / minmax(0, 1fr) minmax(0, 1fr); gap: 36px 20px; }
+  .player ol { max-height: 240px; }
 }
 
 #verdict { font-size: 40px; margin-top: 0; line-height: 1.15; overflow-wrap: anywhere; }
 #verdict:focus { outline: none; }
 #faces { list-style: none; display: flex; flex-wrap: wrap; gap: 24px; padding: 0; margin: 24px 0 32px; }
 #faces li { flex: 1 1 130px; max-width: 200px; display: grid; justify-items: center; gap: 4px; padding: 16px 12px; text-align: center; background: var(--btn); --top: var(--btn-hi); --bottom: var(--btn-lo); }
-#faces li.winner { outline: 4px solid var(--mark); outline-offset: 6px; }
-#faces strong { max-width: 100%; font-weight: 400; font-size: 28px; overflow-wrap: anywhere; }
+#faces li.winner { outline: 4px solid var(--player); outline-offset: 6px; }
+#faces strong { color: var(--player); max-width: 100%; font-weight: 400; font-size: 28px; overflow-wrap: anywhere; }
 .face { font-size: 56px; line-height: 1.2; }
 .words { columns: 3 150px; list-style: none; padding: 0; margin: 8px 0 20px; }
 summary { cursor: pointer; font-size: 26px; }
@@ -165,6 +174,12 @@ summary { cursor: pointer; font-size: 26px; }
   #start { min-height: 46px; font-size: 28px; }
 }
 @media (min-width: 701px) {
+  /* Thẻ người chơi gọn lại để thấy được nhiều từ hơn */
+  .side { gap: 24px; }
+  .player { padding: 18px 16px 14px; }
+  .player h2 { font-size: 26px; padding-bottom: 4px; }
+  .player li { margin-top: 5px; padding-top: 0; padding-bottom: 0; font-size: 22px; }
+  .player ol { max-height: max(104px, (100vh - 176px) / var(--per-side, 1) - 76px); }
   /* Trong phòng: thu bàn chơi lại để khung chat nằm vừa màn hình */
   #play:has(#chat:not([hidden])) { row-gap: 24px; }
   #play:has(#chat:not([hidden])) #board { padding: 22px 24px 20px; }

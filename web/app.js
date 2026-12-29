@@ -1,4 +1,4 @@
-import { Game, buildDictionary, candidates, groupOf, initialsOf, suggestLetters, tidy, wordKey } from "./logic.js";
+import { Game, buildDictionary, candidates, groupOf, initialsOf, shuffle, suggestLetters, tidy, wordKey } from "./logic.js";
 import { isOnWiki } from "./wiki.js";
 import { Room } from "./room.js";
 import { isMuted, play, setMuted, unlock } from "./sound.js";
@@ -83,9 +83,11 @@ const selected = (name) => document.querySelector(`input[name=${name}]:checked`)
 
 function submitSetup() {
   if (selected("mode") === "online") return enterRoom();
-  startGame(chosenLetters(), selected("mode") === "bot"
+  // Màu gắn với người (theo ô đã nhập), còn thứ tự đánh thì bốc ngẫu nhiên
+  const players = selected("mode") === "bot"
     ? [{ name: "Bạn", you: true }, { name: "Máy", bot: selected("level") }]
-    : [...$("names").querySelectorAll("input")].map((i) => ({ name: i.value.trim() || i.placeholder })));
+    : [...$("names").querySelectorAll("input")].map((i) => ({ name: i.value.trim() || i.placeholder }));
+  startGame(chosenLetters(), shuffle(players.map((p, color) => ({ ...p, color }))));
 }
 
 function startGame(letters, players) {
@@ -96,6 +98,7 @@ function startGame(letters, players) {
   $("leave").textContent = room ? "Rời phòng" : "Ván mới";
   $("left").replaceChildren();
   $("right").replaceChildren();
+  $("play").style.setProperty("--per-side", Math.ceil(game.players.length / 2)); // để chia chiều cao cho các thẻ
   game.players.forEach((p, i) => {
     p.card = el("section");
     p.count = el("span", 0);
@@ -131,7 +134,7 @@ const isMine = (player) => !player.bot && (!room || player.you);
 
 function renderCards() {
   for (const p of game.players) {
-    p.card.className = `player ${p.out ? "out" : p === game.current ? "active" : ""}`;
+    p.card.className = `player c${p.color} ${p.out ? "out" : p === game.current ? "active" : ""}`;
     p.count.textContent = p.score;
   }
 }
@@ -147,6 +150,7 @@ function nextTurn() {
   renderCards();
   $("turn").textContent = current.bot ? "Máy đang nghĩ…"
     : current.you ? "Đến lượt bạn" : `Đến lượt ${current.name}`;
+  $("turn").className = `c${current.color}`;
   $("error").textContent = "";
   hideUnknown();
   $("word").value = "";
@@ -183,6 +187,7 @@ function applyWord(input) {
   const player = game.current;
   if (game.isUnknown(input) ? game.accept(input) : game.play(input)) return;
   player.list.prepend(el("li", tidy(input))); // từ mới nhất nằm trên cùng
+  player.list.scrollTop = 0; // đang cuộn xem từ cũ thì quay lại để thấy từ mới
   if (isMine(player)) sfx("correct");
   nextTurn();
 }
@@ -253,7 +258,7 @@ function showResult() {
     const face = el("span", p.out ? "😭" : "😄", "face");
     face.setAttribute("role", "img");
     face.setAttribute("aria-label", p.out ? "Thua" : "Thắng");
-    const li = el("li", null, p.out ? "" : "winner");
+    const li = el("li", null, `c${p.color}${p.out ? "" : " winner"}`);
     li.append(face, el("strong", p.name), el("span", `${p.score} từ`));
     return li;
   }));
@@ -390,7 +395,7 @@ function showLobby() {
 function renderLobby() {
   const isHost = room.hostId === room.id;
   $("members").replaceChildren(...[...room.members].map(([id, name]) =>
-    el("li", name + (id === room.id ? " (bạn)" : "") + (id === room.hostId ? " – chủ phòng" : ""))));
+    el("li", name + (id === room.id ? " (bạn)" : "") + (id === room.hostId ? " – chủ phòng" : ""), `c${room.colors.get(id)}`)));
   $("letters-field").hidden = $("room-start").hidden = !isHost;
   $("lobby-status").textContent = room.members.size < 2 ? "Đang chờ người khác vào phòng…"
     : isHost ? "" : `Đang chờ ${room.members.get(room.hostId)} bắt đầu…`;
@@ -413,8 +418,8 @@ function scrollChat() {
   $("chat-log").scrollTop = $("chat-log").scrollHeight;
 }
 
-function addChat(name, text, mine) {
-  const line = el("li", null, mine ? "mine" : "");
+function addChat(name, text, color) {
+  const line = el("li", null, `c${color}`);
   line.append(el("strong", `${name}: `), text); // chèn dạng chữ, không bao giờ thành HTML
   $("chat-log").append(line);
   while ($("chat-log").children.length > 100) $("chat-log").firstChild.remove();
@@ -441,10 +446,13 @@ async function applyEvent(event) {
   const isTurn = playing && player === game.current;
   if (event.type === "join") {
     room.members.set(event.id, event.name);
+    const taken = new Set(room.colors.values());
+    room.colors.set(event.id, [0, 1, 2, 3, 4, 5].find((color) => !taken.has(color)));
   } else if (event.type === "chat") {
-    addChat(room.members.get(event.id), event.text, event.id === room.id);
+    addChat(room.members.get(event.id), event.text, room.colors.get(event.id));
   } else if (event.type === "leave") {
     room.members.delete(event.id);
+    room.colors.delete(event.id);
     if (playing && player && !player.out) {
       game.remove(player);
       if (isTurn || game.over) nextTurn();
@@ -456,7 +464,11 @@ async function applyEvent(event) {
     const fresh = await loadDictionary(); // để mọi máy dùng cùng một từ điển
     if (room !== current) return;
     dict = fresh;
-    startGame(event.letters, [...room.members].map(([id, name]) => ({ id, name, you: id === room.id })));
+    const drawn = (event.order || []).filter((id) => room.members.has(id));
+    const ids = [...drawn, ...[...room.members.keys()].filter((id) => !drawn.includes(id))];
+    startGame(event.letters, ids.map((id) => ({
+      id, name: room.members.get(id), you: id === room.id, color: room.colors.get(id),
+    })));
   } else if (isTurn && event.type === "word") {
     applyWord(event.word);
   } else if (isTurn && event.type === "giveup") {
