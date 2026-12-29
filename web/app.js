@@ -2,6 +2,7 @@ import { Game, buildDictionary, candidates, groupOf, initialsOf, suggestLetters,
 import { isOnWiki } from "./wiki.js";
 import { Room } from "./room.js";
 import { isMuted, play, setMuted, unlock } from "./sound.js";
+import "./scene.js";
 import "./snow.js";
 
 const $ = (id) => document.getElementById(id);
@@ -449,12 +450,6 @@ $("theme").onclick = () => {
   localStorage.setItem("theme", next);
   renderTheme();
 };
-// Chưa bấm chọn lần nào thì đổi theo máy
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
-  if (localStorage.getItem("theme")) return;
-  document.documentElement.dataset.theme = e.matches ? "dark" : "light";
-  renderTheme();
-});
 renderTheme();
 
 $("suggest").onclick = suggest;

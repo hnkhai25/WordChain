@@ -6,9 +6,8 @@
 <title>Vua Tiếng Việt</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👑</text></svg>">
 <script>
-  // Đặt trước khi vẽ trang để không bị chớp sáng: theo lựa chọn đã lưu, chưa chọn thì theo máy.
-  document.documentElement.dataset.theme = localStorage.getItem("theme")
-    || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  // Đặt trước khi vẽ trang để không bị chớp màu: theo lựa chọn đã lưu, chưa chọn thì là cảnh đêm.
+  document.documentElement.dataset.theme = localStorage.getItem("theme") || "dark";
 </script>
 <link rel="stylesheet" href="style.css">
 </head>
