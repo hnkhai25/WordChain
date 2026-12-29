@@ -101,6 +101,10 @@ test("Wikipedia: hai tiếng phải đi liền nhau", () => {
   assert.ok(!hasPhrase("khu bán hoa quả, thịt cá", "quả thịt"));
   assert.ok(!hasPhrase("Toy-Con Bàn phím máy tính", "con bàn"));
   assert.ok(!hasPhrase("giả ngủ", "giả ngu"));
+  const isWord = (w) => dict.words.has(wordKey(w));
+  assert.ok(!hasPhrase("trang trí công phu sắc sảo", "phu sắc", isWord));
+  assert.ok(!hasPhrase("chạm khắc công phu sắc nét", "phu sắc", isWord));
+  assert.ok(hasPhrase("chứ còn giả ngu đần như", "giả ngu", isWord)); // tiếng phía sau ghép được thành từ thì vẫn nhận
 });
 
 test("cụm có hư từ không được tự tính", async () => {

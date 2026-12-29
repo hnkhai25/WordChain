@@ -1,4 +1,4 @@
-import { Game, buildDictionary, candidates, initialsOf, parseSyllables, suggestLetters, tidy } from "./logic.js";
+import { Game, buildDictionary, candidates, initialsOf, parseSyllables, suggestLetters, tidy, wordKey } from "./logic.js";
 import { isOnWiki } from "./wiki.js";
 import { Room } from "./room.js";
 import { isMuted, play, setMuted, unlock } from "./sound.js";
@@ -193,7 +193,7 @@ async function checkOnline(word) {
   let found = false;
   let message = `Không tìm thấy “${word}”.`;
   try {
-    found = await isOnWiki(word);
+    found = await isOnWiki(word, (w) => dict.words.has(wordKey(w)));
   } catch {
     message = `“${word}” không có trong từ điển, và không kiểm tra thêm trên mạng được.`;
   }
