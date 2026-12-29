@@ -60,6 +60,15 @@ class RoomsTest(unittest.TestCase):
         self.assertEqual(self.rooms.listing(), [])
         self.assertTrue(other)
 
+    def test_survives_restart(self):
+        with self.rooms.lock:
+            data = self.rooms.dump()
+        self.now = 10_000
+        fresh = Rooms(clock=lambda: self.now)
+        fresh.restore(data)
+        self.assertEqual([e["type"] for e in fresh.events(self.code, self.b["token"], 0)], ["join", "join"])
+        self.assertEqual(fresh.listing()[0]["host"], "An")
+
     def test_silent_member_is_dropped(self):
         self.now = MEMBER_TIMEOUT + 1
         self.assertEqual(self.events(self.a)[-1], {"type": "leave", "id": 2})

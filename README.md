@@ -61,7 +61,7 @@ From Windows, in the game folder:
 .\deploy.bat user@server
 ```
 
-This copies the game to `~/wordchain` on the server and (re)starts it. Then everyone opens `http://<server-address>:8000`. Restarting closes any open rooms. Without `deploy.bat`, copy the folder yourself and run `sh server.sh start` (also `stop`, `restart`, `status`; output goes to `server.log`).
+This copies the game to `~/wordchain` on the server and starts it if it is not running. Then everyone opens `http://<server-address>:8000`. A running server picks up new code by itself and keeps its rooms; players only reload the page. Run `sh server.sh restart` after changing `server.sh` itself (restarting that way closes the rooms). Without `deploy.bat`, copy the folder yourself and run `sh server.sh start` (also `stop`, `restart`, `status`; output goes to `server.log`).
 
 - **Firewall:** if the server has one enabled, allow the port: `sudo ufw allow 8000/tcp` (Ubuntu) or `sudo firewall-cmd --add-port=8000/tcp --permanent && sudo firewall-cmd --reload` (RHEL, Fedora).
 - **After a reboot:** the game does not start by itself. To make it, add `@reboot sh $HOME/wordchain/server.sh start` with `crontab -e`.

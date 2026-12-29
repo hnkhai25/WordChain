@@ -5,6 +5,7 @@ python server.py --lan    các máy cùng mạng Wi-Fi/LAN cũng truy cập đư
 python server.py 8001     dùng cổng khác (mặc định 8000)
 python server.py --lan --no-browser   chạy trên server, không mở trình duyệt
 --shared-words            cho mọi máy lưu từ mới vào từ điển chung
+--reload                  tự nạp lại khi server.py hay rooms.py thay đổi (chỉ dùng trên Linux)
 """
 import argparse
 import json
@@ -12,6 +13,7 @@ import os
 import socket
 import sys
 import threading
+import time
 import webbrowser
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -20,7 +22,10 @@ from urllib.parse import parse_qs, urlsplit
 
 from rooms import RoomError, Rooms, clean_word
 
-WEB = Path(__file__).parent / "web"
+ROOT = Path(__file__).parent
+WEB = ROOT / "web"
+SOURCES = [ROOT / "server.py", ROOT / "rooms.py"]
+ROOMS_STATE = ROOT / "rooms.state.json"  # chỉ tồn tại trong lúc nạp lại
 EXTRA_WORDS = WEB / "custom-words.txt"
 save_lock = threading.Lock()
 rooms = Rooms()
@@ -49,6 +54,41 @@ def lan_ips():
         return []
     # Bỏ địa chỉ nội bộ, địa chỉ tự cấp khi không có mạng, và địa chỉ ảo của Cloudflare WARP
     return [ip for ip in ips if not ip.startswith(("127.", "169.254.")) and ip != "172.16.0.2"]
+
+
+def source_times():
+    return [path.stat().st_mtime_ns for path in SOURCES]
+
+
+def watch_sources():
+    """Chạy lại server khi code Python đổi, giữ nguyên các phòng."""
+    loaded = previous = current = source_times()
+    while True:
+        time.sleep(1)
+        try:
+            current = source_times()
+            settled, previous = current == previous, current  # chờ chép xong
+            if current == loaded or not settled:
+                continue
+            for path in SOURCES:
+                compile(path.read_bytes(), str(path), "exec")  # code lỗi cú pháp thì giữ bản đang chạy
+            with save_lock, rooms.lock:
+                ROOMS_STATE.write_text(rooms.dump(), encoding="utf-8")
+                print("Code đã đổi, đang nạp lại...", flush=True)
+                os.execv(sys.executable, [sys.executable, "-B", *sys.argv])
+        except (OSError, SyntaxError, ValueError) as err:
+            print(f"Chưa nạp lại được: {err}", flush=True)
+            loaded = current  # đợi lần sửa tiếp theo
+
+
+def restore_rooms():
+    if not ROOMS_STATE.exists():
+        return
+    try:
+        rooms.restore(ROOMS_STATE.read_text(encoding="utf-8"))
+    except (ValueError, KeyError, TypeError, AttributeError) as err:
+        print(f"Không khôi phục được các phòng: {err}", flush=True)
+    ROOMS_STATE.unlink()
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -149,6 +189,7 @@ if __name__ == "__main__":
     parser.add_argument("--lan", action="store_true")
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--shared-words", action="store_true")
+    parser.add_argument("--reload", action="store_true")
     args = parser.parse_args()
     handler = partial(Handler, directory=str(WEB))
     try:
@@ -158,6 +199,9 @@ if __name__ == "__main__":
     url = f"http://localhost:{args.port}"
     print(f"Vua Tiếng Việt: {url}  (Ctrl+C để dừng)", flush=True)
     server.shared_words = args.shared_words
+    restore_rooms()
+    if args.reload:
+        threading.Thread(target=watch_sources, daemon=True).start()
     server.links = [f"http://{ip}:{args.port}" for ip in lan_ips()] if args.lan else []
     for link in server.links:
         print(f"Máy khác cùng mạng: {link}", flush=True)

@@ -1,3 +1,4 @@
 server.log
 server.pid
+rooms.state.json
 __pycache__/

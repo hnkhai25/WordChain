@@ -4,6 +4,7 @@ Server chỉ giữ danh sách sự kiện theo thứ tự (vào, rời, bắt đ
 và đủ thông tin để liệt kê các phòng đang mở.
 Mỗi trình duyệt chạy lại cùng danh sách đó bằng logic.js nên luôn thấy cùng một ván.
 """
+import json
 import secrets
 import threading
 import time
@@ -55,6 +56,19 @@ class Rooms:
             if len(room["members"]) >= MAX_MEMBERS:
                 raise RoomError(409)
             return self._add(code, name)
+
+    def dump(self):
+        """Toàn bộ trạng thái để giữ qua lần khởi động lại. Gọi khi đang giữ self.lock."""
+        return json.dumps(self.rooms)
+
+    def restore(self, data):
+        with self.lock:
+            now = self.clock()
+            self.rooms = json.loads(data)
+            for room in self.rooms.values():
+                room["seen"] = now  # thời gian khởi động lại không tính là vắng mặt
+                for member in room["members"].values():
+                    member["seen"] = now
 
     def listing(self):
         """Các phòng còn người, mới tạo đứng trước."""

@@ -15,7 +15,7 @@ address() {
 
 start() {
   if running; then echo "Đang chạy rồi (PID $(cat "$PIDFILE"))."; return 0; fi
-  nohup python3 -B server.py "$PORT" --lan --shared-words --no-browser >server.log 2>&1 &
+  nohup python3 -B server.py "$PORT" --lan --shared-words --no-browser --reload >server.log 2>&1 &
   echo $! >"$PIDFILE"
   sleep 1
   if running; then echo "Đã chạy: $(address)"; else cat server.log; rm -f "$PIDFILE"; return 1; fi
