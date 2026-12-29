@@ -33,18 +33,18 @@ h2 { font-size: 28px; margin: 32px 0 12px; }
 
 /* Khung pixel: viền 4px khuyết góc, cạnh trên sáng, cạnh dưới tối, bóng cứng */
 button, input:not([type=radio]), .choices span, .tile, .player, #room-list li, #faces li,
-#setup, #lobby, #result, #board, #loading, #offline {
+#setup, #lobby, #result, #board, #chat, #loading, #offline {
   border: 0; border-radius: 0;
   box-shadow: 0 -4px 0 var(--edge), 0 4px 0 var(--edge), -4px 0 0 var(--edge), 4px 0 0 var(--edge),
     inset 0 4px 0 var(--top), inset 0 -4px 0 var(--bottom), 0 9px 0 var(--drop);
 }
-#setup, #lobby, #result, #board, #loading, #offline, .player { background: var(--panel); --top: var(--hi); --bottom: var(--lo); }
+#setup, #lobby, #result, #board, #chat, #loading, #offline, .player { background: var(--panel); --top: var(--hi); --bottom: var(--lo); }
 #setup, #lobby, #result, #loading { padding: 32px 30px 30px; }
 #board { padding: 34px 24px 30px; }
 
 /* Tuyết phủ trên mép khung */
-#setup, #lobby, #result, #board, .player, .tile, .cap { position: relative; }
-#setup::before, #lobby::before, #result::before, #board::before, .player::before, span.tile::before, .cap::before {
+#setup, #lobby, #result, #board, #chat, .player, .tile, .cap { position: relative; }
+#setup::before, #lobby::before, #result::before, #board::before, #chat::before, .player::before, span.tile::before, .cap::before {
   content: ""; position: absolute; left: -4px; right: -4px; top: -12px; height: 24px;
   background: url("snowcap.svg") repeat-x; pointer-events: none;
 }
@@ -110,7 +110,13 @@ input.tile::selection { background: rgb(42 26 48 / .2); color: var(--gold-ink); 
 
 /* Bàn chơi ở giữa, thẻ từ của người chơi chia đều hai bên */
 main:has(#play:not([hidden])) { max-width: 1180px; }
-#play { display: grid; grid-template: "left board right" / minmax(0, 1fr) minmax(0, 520px) minmax(0, 1fr); gap: 40px; align-items: start; }
+#play { display: grid; grid-template: "left board right" auto "left chat right" 1fr / minmax(0, 1fr) minmax(0, 520px) minmax(0, 1fr); gap: 32px 40px; align-items: start; }
+#chat { grid-area: chat; z-index: 2; padding: 22px 16px 16px; } /* nổi trên lớp tuyết đọng */
+#chat-log { list-style: none; margin: 0 0 14px; padding: 0; height: 110px; overflow-y: auto; overflow-wrap: anywhere; }
+#chat-log:empty::before { content: "Chưa ai nói gì…"; color: var(--muted); }
+#chat-log strong { font-weight: 400; color: var(--mark); }
+#chat-form { display: flex; gap: 18px; }
+#chat-text { flex: 1; }
 #board { grid-area: board; }
 #board .letters, #board > .row { justify-content: center; }
 #board > .row { flex-wrap: wrap; margin-top: 20px; }
@@ -131,7 +137,7 @@ main:has(#play:not([hidden])) { max-width: 1180px; }
 .player ol { list-style: none; padding: 0; margin: 0; }
 .player li { margin-top: 10px; padding: 4px 10px; font-size: 26px; background: var(--lo); overflow-wrap: anywhere; }
 @media (max-width: 900px) {
-  #play { grid-template: "board board" "left right" / minmax(0, 1fr) minmax(0, 1fr); gap: 36px 20px; }
+  #play { grid-template: "board board" "chat chat" "left right" / minmax(0, 1fr) minmax(0, 1fr); gap: 36px 20px; }
 }
 
 #verdict { font-size: 40px; margin-top: 0; line-height: 1.15; overflow-wrap: anywhere; }
@@ -157,6 +163,15 @@ summary { cursor: pointer; font-size: 26px; }
   #setup .letters input.tile { width: 76px; height: 76px; font-size: 58px; }
   #setup .note { margin-top: 8px; }
   #start { min-height: 46px; font-size: 28px; }
+  /* Trong phòng: thu bàn chơi lại để khung chat nằm vừa màn hình */
+  #play:has(#chat:not([hidden])) { row-gap: 24px; }
+  #play:has(#chat:not([hidden])) #board { padding: 22px 24px 20px; }
+  #play:has(#chat:not([hidden])) .tile { width: 76px; height: 76px; font-size: 60px; }
+  #play:has(#chat:not([hidden])) #group { margin-top: 8px; }
+  #play:has(#chat:not([hidden])) #turn { margin: 6px 0 10px; font-size: 30px; }
+  #play:has(#chat:not([hidden])) #error { margin: 6px 0; }
+  #play:has(#chat:not([hidden])) #board > .row { margin-top: 6px; }
+  #chat-log { height: 58px; }
 }
 @media (max-width: 700px) {
   h1 { gap: 10px; }

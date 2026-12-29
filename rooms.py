@@ -1,6 +1,6 @@
 """Phòng chơi qua mạng.
 
-Server chỉ giữ danh sách sự kiện theo thứ tự (vào, rời, bắt đầu, đánh từ, chịu thua)
+Server chỉ giữ danh sách sự kiện theo thứ tự (vào, rời, bắt đầu, đánh từ, chịu thua, nhắn tin)
 và đủ thông tin để liệt kê các phòng đang mở.
 Mỗi trình duyệt chạy lại cùng danh sách đó bằng logic.js nên luôn thấy cùng một ván.
 """
@@ -15,6 +15,9 @@ MAX_ROOMS = 50
 MEMBER_TIMEOUT = 75  # giây; tab chạy nền có thể chỉ hỏi server mỗi phút một lần
 ROOM_TIMEOUT = 600
 CODE_CHARS = "ABCDEGHKLMNPQRSTUVXY"
+CHAT_LENGTH = 200
+CHAT_GAP = 0.5  # giây giữa hai tin của một người
+MAX_CHAT = 500  # mỗi phòng, để danh sách sự kiện không phình mãi
 
 
 class RoomError(Exception):
@@ -29,6 +32,14 @@ def clean_word(word):
         return None
     parts = unicodedata.normalize("NFC", word).lower().split()
     return " ".join(parts) if len(parts) == 2 and all(p.isalpha() for p in parts) else None
+
+
+def clean_message(text):
+    """Gộp về một dòng và cắt bớt, trả về None nếu không còn gì."""
+    if not isinstance(text, str):
+        return None
+    text = text.encode("utf-8", "ignore").decode("utf-8")  # bỏ ký tự hỏng làm server không gửi lại được
+    return " ".join(text.split())[:CHAT_LENGTH] or None
 
 
 class Rooms:
@@ -93,7 +104,8 @@ class Rooms:
     def act(self, code, token, action):
         with self.lock:
             room = self._room(code)
-            player = self._member(room, token)["id"]
+            member = self._member(room, token)
+            player = member["id"]
             is_host = next(iter(room["members"].values()))["id"] == player
             kind = action.get("type")
             if kind == "end":  # chủ phòng báo hết ván, chỉ để danh sách phòng hiện đúng
@@ -112,6 +124,15 @@ class Rooms:
                 event["letters"] = letters.lower()
                 if is_host and len(room["members"]) > 1:
                     room["playing"] = True
+            elif kind == "chat":
+                event["text"] = clean_message(action.get("text"))
+                if not event["text"]:
+                    raise RoomError(400)
+                now = self.clock()
+                if 0 <= now - member.get("chatted", -CHAT_GAP) < CHAT_GAP or room.get("chats", 0) >= MAX_CHAT:
+                    raise RoomError(429)
+                member["chatted"] = now
+                room["chats"] = room.get("chats", 0) + 1
             elif kind == "leave":
                 del room["members"][token]
             elif kind != "giveup":

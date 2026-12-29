@@ -39,6 +39,20 @@ class RoomsTest(unittest.TestCase):
             self.rooms.join(self.code, "x")
         self.assertEqual(self.status(self.rooms.join, self.code, "x"), 409)
 
+    def test_chat(self):
+        def say(who, text):
+            self.rooms.act(self.code, who["token"], {"type": "chat", "text": text})
+
+        say(self.b, "  chào \n cả   nhà ")
+        self.assertEqual(self.events(self.a)[-1], {"type": "chat", "id": 2, "text": "chào cả nhà"})
+        self.assertEqual(self.status(say, self.b, "liên tục"), 429)
+        say(self.a, "x" * 500)  # người khác không bị chặn theo
+        self.assertEqual(len(self.events(self.a)[-1]["text"]), 200)
+        self.now = 1
+        for text in ("   ", None, 5, "\ud800"):
+            self.assertEqual(self.status(say, self.b, text), 400)
+        say(self.b, "tiếp")
+
     def test_listing(self):
         def act(who, **action):
             self.rooms.act(self.code, who["token"], action)

@@ -105,7 +105,9 @@ function startGame(letters, players) {
     p.card.append(title, p.list);
     $(i % 2 ? "right" : "left").append(p.card);
   });
+  $("chat").hidden = !room; // chỉ phòng nhiều máy mới có người để nhắn
   show("play");
+  scrollChat();
   nextTurn();
 }
 
@@ -150,7 +152,7 @@ function nextTurn() {
   $("word").value = "";
   setInputs(mine);
   if (current.bot) botTimer = setTimeout(botTurn, 900);
-  else if (mine) $("word").focus();
+  else if (mine && !$("chat-text").value) $("word").focus(); // đang gõ dở tin nhắn thì không giành ô
   if (mine) sfx("turn");
 }
 
@@ -348,6 +350,9 @@ function closeRoom() {
   game = null;
   hideUnknown();
   $("offline").hidden = true;
+  $("chat").hidden = true;
+  $("chat-log").replaceChildren();
+  $("chat-text").value = "";
   $("code").value = "";
   $("setup").prepend($("letters-field"));
   updateMode();
@@ -399,6 +404,31 @@ async function sendAction(action) {
   }
 }
 
+function scrollChat() {
+  $("chat-log").scrollTop = $("chat-log").scrollHeight;
+}
+
+function addChat(name, text, mine) {
+  const line = el("li", null, mine ? "mine" : "");
+  line.append(el("strong", `${name}: `), text); // chèn dạng chữ, không bao giờ thành HTML
+  $("chat-log").append(line);
+  while ($("chat-log").children.length > 100) $("chat-log").firstChild.remove();
+  scrollChat();
+}
+
+async function sendChat(event) {
+  event.preventDefault();
+  const input = $("chat-text");
+  const text = input.value.trim();
+  if (!text || !room) return;
+  input.value = "";
+  try {
+    await room.send({ type: "chat", text });
+  } catch {
+    if (room && !input.value) input.value = text; // trả lại để bấm gửi lần nữa
+  }
+}
+
 // Mọi máy chạy cùng chuỗi sự kiện này. Sự kiện sai lượt bị bỏ qua giống nhau ở mọi máy.
 async function applyEvent(event) {
   const playing = game && !game.over;
@@ -406,6 +436,8 @@ async function applyEvent(event) {
   const isTurn = playing && player === game.current;
   if (event.type === "join") {
     room.members.set(event.id, event.name);
+  } else if (event.type === "chat") {
+    addChat(room.members.get(event.id), event.text, event.id === room.id);
   } else if (event.type === "leave") {
     room.members.delete(event.id);
     if (playing && player && !player.out) {
@@ -495,6 +527,7 @@ $("word").oninput = hideUnknown;
 $("give-up").onclick = giveUp;
 $("room-start").onclick = () => room.send({ type: "start", letters: chosenLetters() }).catch(() => {});
 $("room-leave").onclick = leaveRoom;
+$("chat-form").onsubmit = sendChat;
 $("again").onclick = () => (room ? (suggest(), showLobby()) : newGame());
 $("leave").onclick = () => {
   if (room) {

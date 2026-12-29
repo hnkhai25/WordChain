@@ -109,6 +109,13 @@
     </div>
     <div class="side" id="left"></div>
     <div class="side" id="right"></div>
+    <div id="chat" hidden>
+      <ol id="chat-log" aria-live="polite" aria-label="Tin nhắn trong phòng"></ol>
+      <form id="chat-form" autocomplete="off">
+        <input id="chat-text" maxlength="200" placeholder="Nói gì cho vui…" aria-label="Tin nhắn">
+        <button>Nhắn</button>
+      </form>
+    </div>
   </section>
 
   <section id="result" hidden>
