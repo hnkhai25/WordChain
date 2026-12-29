@@ -1,19 +1,15 @@
 // Tuyết rơi và đọng lại ở mọi màn hình, vẽ trên một lớp phủ màn hình không chặn chuột.
 
-const STORAGE_KEY = "snow";
 const STEP = 4; // bề rộng mỗi cột tuyết đọng (px)
 const SPREAD = [0.2, 0.5, 0.8, 1, 0.8, 0.5, 0.2]; // một bông rơi xuống bồi cả mấy cột quanh nó
 const DEPOSIT = 1.2; // lớn hơn thì tuyết dày lên nhanh hơn
 
 const canvas = document.createElement("canvas");
 canvas.id = "snow";
-canvas.hidden = true;
 canvas.setAttribute("aria-hidden", "true");
 document.body.append(canvas);
 const ctx = canvas.getContext("2d");
 
-let enabled = localStorage.getItem(STORAGE_KEY) !== "0"; // bật sẵn, tắt bằng nút ❄️
-let frame = 0; // 0 là đang dừng
 let last = 0;
 let flakes = [];
 let heights = []; // độ dày tuyết đọng ở từng cột
@@ -94,30 +90,10 @@ function draw(now) {
     drawFlake(f);
   }
   drawPile();
-  frame = requestAnimationFrame(draw);
+  requestAnimationFrame(draw);
 }
 
-function update() {
-  canvas.hidden = !enabled;
-  document.documentElement.classList.toggle("snowing", enabled);
-  if (enabled && !frame) {
-    resize();
-    last = performance.now();
-    frame = requestAnimationFrame(draw);
-  } else if (!enabled) {
-    cancelAnimationFrame(frame);
-    frame = 0;
-  }
-}
-
-addEventListener("resize", () => { if (frame) resize(); });
-
-export const isSnowEnabled = () => enabled;
-
-export function setSnowEnabled(value) {
-  enabled = value;
-  localStorage.setItem(STORAGE_KEY, value ? "1" : "0");
-  update();
-}
-
-update(); // rơi ngay từ lúc mở trang
+addEventListener("resize", resize);
+resize();
+last = performance.now();
+requestAnimationFrame(draw); // tuyết rơi suốt từ lúc mở trang; tab bị ẩn thì trình duyệt tự tạm dừng

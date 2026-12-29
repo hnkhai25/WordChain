@@ -21,7 +21,7 @@ Your browser opens http://localhost:8025. Press `Ctrl+C` in the terminal to stop
 
 You can type the two letters yourself or let the game suggest a pair. Suggestions come from the group you pick, based on how many dictionary words the pair has: easy (200 or more), medium (100–199) or hard (under 100). Only pairs with at least 5 common words are suggested. The group of the current pair is shown during the game. At the end, the game lists the dictionary words nobody used.
 
-The buttons in the top right corner switch between light and dark mode, turn the snow on or off, and mute the sounds. Your choices are remembered by the browser.
+The buttons in the top right corner switch between light and dark mode, and mute the sounds. Your choices are remembered by the browser.
 
 ## Rules
 

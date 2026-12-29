@@ -2,7 +2,7 @@ import { Game, buildDictionary, candidates, groupOf, initialsOf, suggestLetters,
 import { isOnWiki } from "./wiki.js";
 import { Room } from "./room.js";
 import { isMuted, play, setMuted, unlock } from "./sound.js";
-import { isSnowEnabled, setSnowEnabled } from "./snow.js";
+import "./snow.js";
 
 const $ = (id) => document.getElementById(id);
 const MAX_PLAYERS = 6;
@@ -456,10 +456,6 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
   renderTheme();
 });
 renderTheme();
-
-const renderSnow = () => $("snow-toggle").setAttribute("aria-pressed", isSnowEnabled());
-$("snow-toggle").onclick = () => { setSnowEnabled(!isSnowEnabled()); renderSnow(); };
-renderSnow();
 
 $("suggest").onclick = suggest;
 // Đổi nhóm là ra ngay cặp chữ mới của nhóm đó
