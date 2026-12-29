@@ -8,6 +8,7 @@ const MAX_PLAYERS = 6;
 let dict, game, botTimer;
 let room = null; // khác null khi đang ở phòng chơi qua mạng
 let replaying = false; // đang xem lại sự kiện cũ của phòng thì không phát tiếng
+let listTimer, listShown; // danh sách phòng đang mở
 let lookup = 0; // tăng lên để bỏ qua kết quả Wikipedia về trễ
 
 function el(tag, text, className) {
@@ -19,6 +20,7 @@ function el(tag, text, className) {
 
 function show(id) {
   for (const s of ["loading", "setup", "lobby", "play", "result"]) $(s).hidden = s !== id;
+  if (id === "setup") refreshRooms();
 }
 
 // ---------- Thiết lập ván ----------
@@ -231,6 +233,7 @@ function wordList(words) {
 
 function showResult() {
   hideUnknown();
+  if (room && !replaying && room.hostId === room.id) room.send({ type: "end" }).catch(() => {});
   const [winner] = game.winners;
   $("verdict").textContent = game.exhausted ? "Hoà! Đã tìm hết mọi từ."
     : winner.bot ? "Máy thắng rồi!"
@@ -261,14 +264,50 @@ function showResult() {
 
 // ---------- Phòng chơi qua mạng ----------
 
-async function enterRoom() {
+function renderRooms(rooms) {
+  const data = JSON.stringify(rooms);
+  if (data === listShown) return; // không vẽ lại để nút đang bấm không bị thay mất
+  listShown = data;
+  const items = rooms.map((r) => {
+    const info = el("div", `Phòng của ${r.host}`);
+    info.append(el("small", `${r.code} · ${r.players}/6 người · ${r.playing ? "đang chơi" : "đang chờ"}`));
+    const button = el("button", r.full ? "Đầy" : r.playing ? "Vào xem" : "Vào");
+    button.type = "button";
+    button.disabled = r.full;
+    button.onclick = () => { button.disabled = true; enterRoom(r.code); };
+    const li = el("li");
+    li.append(info, button);
+    return li;
+  });
+  $("room-list").replaceChildren(...(items.length ? items : [el("li", "Chưa có phòng nào. Hãy tạo phòng mới.")]));
+}
+
+// Cập nhật danh sách mỗi 3 giây, chỉ khi đang xem nó.
+async function refreshRooms() {
+  clearTimeout(listTimer);
+  if ($("setup").hidden || selected("mode") !== "online") return;
+  try {
+    const res = await fetch("api/rooms", { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) throw new Error(res.status);
+    renderRooms((await res.json()).rooms);
+  } catch {
+    listShown = null;
+    $("room-list").replaceChildren(el("li", "Không tải được danh sách phòng."));
+  }
+  clearTimeout(listTimer);
+  listTimer = setTimeout(refreshRooms, 3000);
+}
+
+async function enterRoom(code = $("code").value.trim().toUpperCase()) {
   $("room-error").textContent = "";
   $("start").disabled = true;
   try {
-    openRoom(await Room.enter($("code").value.trim().toUpperCase(), $("my-name").value.trim()));
+    openRoom(await Room.enter(code, $("my-name").value.trim()));
   } catch (err) {
     $("room-error").textContent = err.status === 404 ? "Không có phòng này, hãy kiểm tra lại mã."
       : err.status === 409 ? "Phòng đã đủ 6 người." : "Không vào được phòng, hãy thử lại.";
+    listShown = null; // vẽ lại để nút bấm được tiếp
+    refreshRooms();
   }
   updateCount();
 }
@@ -424,7 +463,9 @@ function updateMode() {
   $("letters-field").hidden = mode === "online" && $("code").value.trim() !== "";
   updateCount();
 }
-for (const radio of document.querySelectorAll("input[name=mode]")) radio.onchange = updateMode;
+for (const radio of document.querySelectorAll("input[name=mode]")) {
+  radio.onchange = () => { updateMode(); refreshRooms(); };
+}
 $("code").oninput = updateMode;
 $("setup").onsubmit = (e) => { e.preventDefault(); submitSetup(); };
 $("answer").onsubmit = (e) => { e.preventDefault(); submitWord($("word").value); };
@@ -436,7 +477,8 @@ $("room-leave").onclick = leaveRoom;
 $("again").onclick = () => (room ? (suggest(), showLobby()) : newGame());
 $("leave").onclick = () => {
   if (room) {
-    if (confirm("Rời phòng? Nếu đang chơi, bạn sẽ bị tính thua.")) leaveRoom();
+    const stillIn = game.players.some((p) => p.you && !p.out); // người vào xem thì không mất gì
+    if (!stillIn || confirm("Rời phòng? Nếu đang chơi, bạn sẽ bị tính thua.")) leaveRoom();
     return;
   }
   if (!game.used.size || confirm("Bỏ ván đang chơi để bắt đầu ván mới?")) newGame();

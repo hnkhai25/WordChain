@@ -70,6 +70,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.handle_api(lambda: self.get_events(url))
 
     def get_events(self, url):
+        if url.path == "/api/rooms":
+            return {"rooms": rooms.listing()}
         code = url.path[len("/api/rooms/"):]
         since = int(parse_qs(url.query).get("since", ["0"])[0])
         return {"events": rooms.events(code, self.headers.get("X-Token"), since)}

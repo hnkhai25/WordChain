@@ -44,7 +44,7 @@ Only step 3 needs an internet connection, and it sends the word being checked to
 
 1. On the host computer, run `play-lan.bat` or `python server.py --lan`.
 2. Choose "Bạn bè khác máy" (friends on different devices) and create a room.
-3. Send the link shown in the room to friends on the same network. They only need a browser.
+3. Friends open the game and pick your room from the list of open rooms, or use the link shown in the room. They only need a browser. Anyone who joins during a game watches it and plays from the next round.
 4. Once everyone has joined, the host picks the letters and starts the game.
 
 Reloading the page keeps you in the room. A player who disconnects is removed after about 75 seconds. Rooms live in memory, so stopping the server closes them.

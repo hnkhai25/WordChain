@@ -51,6 +51,11 @@ input.tile::selection { background: rgb(23 37 31 / .2); color: #17251f; }
 .field input { display: block; width: 100%; margin-top: 4px; }
 #code { text-transform: uppercase; }
 #room-error { color: var(--error); margin: 0; }
+#room-list-title { font-weight: 600; margin: 14px 0 8px; }
+#room-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+#room-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+#room-list div { min-width: 0; overflow-wrap: anywhere; }
+#room-list small { display: block; color: var(--muted); }
 #lobby h2:first-child { font-size: 1.7rem; margin-top: 0; }
 #room-code { letter-spacing: .1em; }
 #invite a { color: var(--accent); overflow-wrap: anywhere; }

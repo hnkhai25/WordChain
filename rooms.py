@@ -1,6 +1,7 @@
 """Phòng chơi qua mạng.
 
-Server chỉ giữ danh sách sự kiện theo thứ tự (vào, rời, bắt đầu, đánh từ, chịu thua).
+Server chỉ giữ danh sách sự kiện theo thứ tự (vào, rời, bắt đầu, đánh từ, chịu thua)
+và đủ thông tin để liệt kê các phòng đang mở.
 Mỗi trình duyệt chạy lại cùng danh sách đó bằng logic.js nên luôn thấy cùng một ván.
 """
 import secrets
@@ -44,7 +45,7 @@ class Rooms:
             code = None
             while code is None or code in self.rooms:
                 code = "".join(secrets.choice(CODE_CHARS) for _ in range(4))
-            self.rooms[code] = {"events": [], "members": {}, "next_id": 1, "seen": now}
+            self.rooms[code] = {"events": [], "members": {}, "next_id": 1, "seen": now, "playing": False}
             return self._add(code, name)
 
     def join(self, code, name):
@@ -54,6 +55,19 @@ class Rooms:
             if len(room["members"]) >= MAX_MEMBERS:
                 raise RoomError(409)
             return self._add(code, name)
+
+    def listing(self):
+        """Các phòng còn người, mới tạo đứng trước."""
+        with self.lock:
+            result = []
+            for code, room in reversed(self.rooms.items()):
+                self._drop_silent(room)
+                members = list(room["members"].values())
+                if members:
+                    result.append({"code": code, "host": members[0]["name"], "players": len(members),
+                                   "full": len(members) >= MAX_MEMBERS,
+                                   "playing": room["playing"] and len(members) > 1})
+            return result
 
     def events(self, code, token, since):
         with self.lock:
@@ -66,7 +80,12 @@ class Rooms:
         with self.lock:
             room = self._room(code)
             player = self._member(room, token)["id"]
+            is_host = next(iter(room["members"].values()))["id"] == player
             kind = action.get("type")
+            if kind == "end":  # chủ phòng báo hết ván, chỉ để danh sách phòng hiện đúng
+                if is_host:
+                    room["playing"] = False
+                return
             event = {"type": kind, "id": player}
             if kind == "word":
                 event["word"] = clean_word(action.get("word"))
@@ -77,6 +96,8 @@ class Rooms:
                 if not isinstance(letters, str) or len(letters) != 2 or not letters.isalpha():
                     raise RoomError(400)
                 event["letters"] = letters.lower()
+                if is_host and len(room["members"]) > 1:
+                    room["playing"] = True
             elif kind == "leave":
                 del room["members"][token]
             elif kind != "giveup":
@@ -102,7 +123,7 @@ class Rooms:
         name = " ".join(name.split())[:20] if isinstance(name, str) else ""
         name = name or f"Người chơi {player}"
         token = secrets.token_urlsafe(16)
-        room["members"][token] = {"id": player, "seen": self.clock()}
+        room["members"][token] = {"id": player, "name": name, "seen": self.clock()}
         room["events"].append({"type": "join", "id": player, "name": name})
         return {"code": code, "token": token, "id": player}
 

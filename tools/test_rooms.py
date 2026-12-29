@@ -39,6 +39,27 @@ class RoomsTest(unittest.TestCase):
             self.rooms.join(self.code, "x")
         self.assertEqual(self.status(self.rooms.join, self.code, "x"), 409)
 
+    def test_listing(self):
+        def act(who, **action):
+            self.rooms.act(self.code, who["token"], action)
+
+        entry = {"code": self.code, "host": "An", "players": 2, "full": False, "playing": False}
+        self.assertEqual(self.rooms.listing(), [entry])
+        act(self.b, type="start", letters="ch")  # không phải chủ phòng
+        self.assertFalse(self.rooms.listing()[0]["playing"])
+        act(self.a, type="start", letters="ch")
+        self.assertTrue(self.rooms.listing()[0]["playing"])
+        act(self.b, type="end")
+        self.assertTrue(self.rooms.listing()[0]["playing"])
+        act(self.a, type="end")
+        self.assertFalse(self.rooms.listing()[0]["playing"])
+        self.assertNotIn("end", [e["type"] for e in self.events(self.a)])
+        other = self.rooms.create("Bình")
+        self.assertEqual([r["host"] for r in self.rooms.listing()], ["Bình", "An"])
+        self.now = MEMBER_TIMEOUT + 1
+        self.assertEqual(self.rooms.listing(), [])
+        self.assertTrue(other)
+
     def test_silent_member_is_dropped(self):
         self.now = MEMBER_TIMEOUT + 1
         self.assertEqual(self.events(self.a)[-1], {"type": "leave", "id": 2})
