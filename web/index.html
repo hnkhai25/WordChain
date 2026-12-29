@@ -22,7 +22,12 @@
 
   <form id="setup" hidden autocomplete="off">
     <fieldset id="letters-field">
-      <legend>Hai chữ cái</legend>
+      <legend>Kiểu chơi</legend>
+      <div class="choices" id="games" role="radiogroup" aria-label="Kiểu chơi">
+        <label><input type="radio" name="game" value="letters" checked><span>Hai chữ cái</span></label>
+        <label><input type="radio" name="game" value="chain"><span>Nối từ</span></label>
+      </div>
+      <div id="letter-options">
       <p id="group-title">Máy đề xuất theo nhóm (số từ trong từ điển)</p>
       <div class="choices" role="radiogroup" aria-labelledby="group-title">
         <label><input type="radio" name="group" value="easy"><span>Dễ · từ 200</span></label>
@@ -33,6 +38,14 @@
         <span class="cap"><input id="letter1" class="tile" autocomplete="off" aria-label="Chữ cái thứ nhất"></span>
         <span class="cap"><input id="letter2" class="tile" autocomplete="off" aria-label="Chữ cái thứ hai"></span>
         <button type="button" id="suggest">Máy đề xuất</button>
+      </div>
+      </div>
+      <div id="chain-options" hidden>
+        <p id="chain-title">Từ mở đầu. Từ sau bắt đầu bằng tiếng cuối của từ trước.</p>
+        <div class="letters">
+          <span class="cap"><input id="start-word" spellcheck="false" autocapitalize="off" autocomplete="off" aria-labelledby="chain-title"></span>
+          <button type="button" id="suggest-word">Máy đề xuất</button>
+        </div>
       </div>
       <p id="count" class="note" role="status"></p>
     </fieldset>
@@ -90,7 +103,8 @@
 
   <section id="play" hidden>
     <div id="board">
-      <div class="letters"><span class="tile" id="tile1"></span><span class="tile" id="tile2"></span></div>
+      <div class="letters" id="tiles"><span class="tile" id="tile1"></span><span class="tile" id="tile2"></span></div>
+      <div class="letters" id="chain" hidden><span id="chain-head"></span><span class="tile" id="chain-next"></span></div>
       <p id="group" class="note"></p>
       <form id="answer" autocomplete="off">
         <label for="word" id="turn" aria-live="polite"></label>
@@ -126,7 +140,7 @@
     <div class="row">
       <button class="primary" id="again">Chơi ván mới</button>
     </div>
-    <h2>Từ bỏ lỡ</h2>
+    <h2 id="missed-title">Từ bỏ lỡ</h2>
     <div id="missed"></div>
   </section>
 </main>

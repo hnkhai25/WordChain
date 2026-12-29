@@ -30,6 +30,7 @@ export const initialsOf = (w) => tidy(w).split(" ").map((s) => stripTone(s)[0]).
 export function buildDictionary(texts) {
   const words = new Map(); // key -> { key, text, common }
   const byInitials = new Map(); // "ch" -> [words]
+  const byFirst = new Map(); // first syllable -> [words], for the word chain
   for (const line of [].concat(texts).join("\n").split("\n")) {
     const raw = line.trim();
     if (!raw || raw.startsWith("#")) continue;
@@ -39,11 +40,15 @@ export function buildDictionary(texts) {
     if (text.split(" ").length !== 2 || words.has(key)) continue;
     const entry = { key, text, common };
     words.set(key, entry);
-    const ini = initialsOf(text);
-    if (!byInitials.has(ini)) byInitials.set(ini, []);
-    byInitials.get(ini).push(entry);
+    addTo(byInitials, initialsOf(text), entry);
+    addTo(byFirst, key.split(" ")[0], entry);
   }
-  return { words, byInitials };
+  return { words, byInitials, byFirst };
+}
+
+function addTo(index, key, entry) {
+  if (!index.has(key)) index.set(key, []);
+  index.get(key).push(entry);
 }
 
 export const isKnown = (dict, text) => dict.words.has(wordKey(text));
@@ -54,12 +59,27 @@ export function addWord(dict, input) {
   const entry = { key: wordKey(text), text, common: false };
   if (dict.words.has(entry.key)) return;
   dict.words.set(entry.key, entry);
-  const ini = initialsOf(text);
-  if (!dict.byInitials.has(ini)) dict.byInitials.set(ini, []);
-  dict.byInitials.get(ini).push(entry);
+  addTo(dict.byInitials, initialsOf(text), entry);
+  addTo(dict.byFirst, entry.key.split(" ")[0], entry);
 }
 
 export const candidates = (dict, letters) => dict.byInitials.get(letters) || [];
+
+// Words that start with this syllable.
+export const followers = (dict, syllable) => dict.byFirst.get(syllableKey(tidy(syllable))) || [];
+
+const lastSyllable = (w) => tidy(w).split(" ")[1];
+
+// Common words still free to follow this one.
+const waysOn = (dict, word, used = new Map()) => followers(dict, lastSyllable(word.text))
+  .filter((w) => w.common && w.key !== word.key && !used.has(w.key)).length;
+
+// An opening word for the chain: common, with at least 5 common ways on.
+export function suggestStart(dict, exclude = "", random = Math.random) {
+  const good = [...dict.words.values()]
+    .filter((w) => w.common && w.text !== exclude && waysOn(dict, w) >= 5);
+  return good[Math.floor(random() * good.length)]?.text ?? "";
+}
 
 // Letter groups by total words in the dictionary: fewer words is harder. Ordered from most to fewest.
 const GROUPS = [
@@ -93,29 +113,39 @@ export function shuffle(list, random = Math.random) {
 
 // How many words the bot "knows" in one game. When they run out, it is stuck.
 const VOCABULARY = { easy: 6, medium: 15, hard: Infinity };
+// Word chain: how many common ways on the bot tries to leave you. Generous on easy, tight on hard.
+const ESCAPES = { easy: 10, medium: 3, hard: 1 };
 
 export class Game {
   // players: [{ name, bot?: "easy" | "medium" | "hard" }]
   constructor(dict, letters, players, random = Math.random) {
     this.dict = dict;
     this.letters = letters;
-    this.pool = candidates(dict, letters);
+    this.random = random;
     this.used = new Map(); // key -> { text, player }
     this.turn = 0;
     this.over = false;
     this.exhausted = false;
     this.players = players.map((p) => {
       const player = { ...p, out: false, score: 0 };
-      if (p.bot) {
-        const known = p.bot === "hard" ? this.pool : this.pool.filter((w) => w.common);
-        // Hard level: play common words first and keep rare ones for later.
-        player.vocabulary = shuffle(known, random)
-          .sort((a, b) => b.common - a.common)
-          .slice(0, VOCABULARY[p.bot]);
-      }
+      if (p.bot) this.teach(player);
       return player;
     });
   }
+
+  // Gives a bot the words it knows for the whole game.
+  teach(bot) {
+    const known = bot.bot === "hard" ? this.pool : this.pool.filter((w) => w.common);
+    // Hard level: play common words first and keep rare ones for later.
+    bot.vocabulary = shuffle(known, this.random)
+      .sort((a, b) => b.common - a.common)
+      .slice(0, VOCABULARY[bot.bot]);
+  }
+
+  // Every word that fits the current turn, used ones included.
+  get pool() { return candidates(this.dict, this.letters); }
+  // No word left to find, so the game is a draw.
+  get complete() { return !this.missed.length; }
 
   get current() { return this.players[this.turn]; }
   get winners() { return this.over ? this.players.filter((p) => !p.out) : []; }
@@ -126,11 +156,17 @@ export class Game {
     const text = tidy(input);
     if (!text) return "Bạn chưa nhập từ nào.";
     if (text.split(" ").length !== 2) return "Từ phải có đúng 2 tiếng.";
-    const [a, b] = this.letters.toUpperCase();
-    if (initialsOf(text) !== this.letters) return `Hai tiếng phải bắt đầu bằng ${a} và ${b}.`;
+    const mismatch = this.mismatch(text);
+    if (mismatch) return mismatch;
     if (![...text].every((c) => c === " " || /\p{L}/u.test(c))) return "Từ chỉ được gồm chữ cái.";
     if (this.used.has(wordKey(text))) return `“${text}” đã được dùng rồi.`;
     return null;
+  }
+
+  // Why this word does not fit the current turn, or null.
+  mismatch(text) {
+    const [a, b] = this.letters.toUpperCase();
+    return initialsOf(text) === this.letters ? null : `Hai tiếng phải bắt đầu bằng ${a} và ${b}.`;
   }
 
   // Follows the rules but unknown to us: the players may decide with accept().
@@ -149,13 +185,16 @@ export class Game {
     if (!isKnown(this.dict, input)) return `Không tìm thấy “${tidy(input)}” trong từ điển.`;
     this.used.set(wordKey(input), { text: tidy(input), player: this.current });
     this.current.score++;
-    if (!this.missed.length) {
+    this.record(tidy(input));
+    if (this.complete) {
       this.over = this.exhausted = true;
     } else {
       this.nextTurn();
     }
     return null;
   }
+
+  record() {}
 
   giveUp() {
     this.remove(this.current);
@@ -178,5 +217,41 @@ export class Game {
   botWord() {
     const w = this.current.vocabulary.find((v) => !this.used.has(v.key));
     return w ? w.text : null;
+  }
+}
+
+// Word chain: each word starts with the last syllable of the one before it.
+// A dead end is not the end: whoever cannot continue gives up, the next player gets the same syllable.
+export class ChainGame extends Game {
+  constructor(dict, start, players, random = Math.random) {
+    super(dict, "", players, random);
+    this.chain = true;
+    this.start = this.last = tidy(start);
+    this.used.set(wordKey(start), { text: this.start, player: null });
+  }
+
+  teach() {} // a bot looks up words turn by turn
+  get syllable() { return lastSyllable(this.last); }
+  get pool() { return followers(this.dict, this.syllable); }
+  get complete() { return false; }
+  record(word) { this.last = word; }
+
+  mismatch(text) {
+    return syllableKey(text.split(" ")[0]) === syllableKey(this.syllable) ? null
+      : `Từ phải bắt đầu bằng tiếng “${this.syllable}”.`;
+  }
+
+  botWord() {
+    const level = this.current.bot;
+    if (this.current.score >= VOCABULARY[level]) return null;
+    const known = this.missed.filter((w) => level === "hard" || w.common);
+    const ways = new Map(known.map((w) => [w, waysOn(this.dict, w, this.used)]));
+    let choices = known.filter((w) => ways.get(w) >= ESCAPES[level]);
+    if (!choices.length) choices = known;
+    if (level === "hard") {
+      const fewest = Math.min(...choices.map((w) => ways.get(w)));
+      choices = choices.filter((w) => ways.get(w) === fewest);
+    }
+    return choices[Math.floor(this.random() * choices.length)]?.text ?? null;
   }
 }

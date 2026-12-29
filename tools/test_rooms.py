@@ -32,6 +32,14 @@ class RoomsTest(unittest.TestCase):
         self.assertEqual(word, {"type": "word", "id": 1, "word": "cá heo"})
         self.assertEqual([e["name"] for e in self.events(self.a)[:2]], ["An", "Người chơi 2"])
 
+    def test_start_word_chain(self):
+        self.rooms.act(self.code, self.a["token"], {"type": "start", "word": " Con  CÁ "})
+        start = self.events(self.b, 2)[0]
+        self.assertEqual(start["word"], "con cá")
+        self.assertNotIn("letters", start)
+        for bad in ("cá", "", None, 5):
+            self.assertEqual(self.status(self.rooms.act, self.code, self.a["token"], {"type": "start", "word": bad}), 400)
+
     def test_turn_order_is_random(self):
         for _ in range(60):
             self.rooms.act(self.code, self.a["token"], {"type": "start", "letters": "ch"})

@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Game, buildDictionary, candidates, groupOf, hasFunctionWord, initialsOf, isKnown, suggestLetters, wordKey } from "../web/logic.js";
+import {
+  ChainGame, Game, buildDictionary, candidates, followers, groupOf, hasFunctionWord, initialsOf, isKnown,
+  suggestLetters, suggestStart, wordKey,
+} from "../web/logic.js";
 import { hasPhrase, isOnWiki } from "../web/wiki.js";
 
 const read = (f) => readFileSync(new URL(`../web/${f}`, import.meta.url), "utf8");
@@ -120,4 +123,54 @@ test("cụm có hư từ không được tự tính", async () => {
   }
   for (const w of ["giả ngu", "ham chơi", "cá viên"]) assert.ok(!hasFunctionWord(w), w);
   assert.ok(isKnown(dict, "không khí"));
+});
+
+test("nối từ: tiếng đầu phải trùng tiếng cuối của từ trước", () => {
+  const d = buildDictionary("con cá\ncá heo\nheo rừng\ncá con\ncon hòa\nhoà bình");
+  const g = new ChainGame(d, "con cá", two);
+  assert.equal(g.syllable, "cá");
+  assert.match(g.play("heo rừng"), /bắt đầu bằng tiếng “cá”/);
+  assert.match(g.play("con cá"), /bắt đầu bằng/);
+  assert.equal(g.play("cá con"), null);
+  assert.match(g.play("con cá"), /đã được dùng/);
+  assert.equal(g.play("con hòa"), null);
+  assert.equal(g.play("hoà bình"), null); // "hoà" and "hòa" are the same syllable
+  assert.equal(g.over, false); // a dead end does not end the game by itself
+  assert.equal(g.missed.length, 0);
+  g.giveUp();
+  assert.ok(g.over && !g.exhausted);
+  assert.deepEqual(g.winners.map((p) => p.name), ["A"]);
+});
+
+test("nối từ: từ tự chấp nhận cũng nối tiếp được", () => {
+  const d = buildDictionary("con cá");
+  const g = new ChainGame(d, "con cá", two);
+  assert.ok(g.isUnknown("cá viên"));
+  assert.ok(!g.isUnknown("viên bi"));
+  assert.equal(g.accept("cá viên"), null);
+  assert.equal(g.syllable, "viên");
+  assert.equal(followers(d, "cá").length, 1);
+});
+
+test("nối từ: máy đánh đúng luật và chừa đường cho người chơi", () => {
+  for (const [bot, max] of [["easy", 6], ["medium", 15], ["hard", Infinity]]) {
+    for (let i = 0; i < 20; i++) {
+      const g = new ChainGame(dict, suggestStart(dict), [{ name: "M", bot }, { name: "N", bot }]);
+      let turns = 0;
+      while (!g.over) {
+        const w = g.botWord();
+        if (w) assert.equal(g.play(w), null); else g.giveUp();
+        assert.ok(++turns < 20000);
+      }
+      assert.ok(g.players.every((p) => p.score <= max));
+    }
+  }
+});
+
+test("nối từ: từ mở đầu đề xuất luôn nối được", () => {
+  for (let i = 0; i < 1; i += 0.05) {
+    const word = suggestStart(dict, "", () => i);
+    assert.ok(isKnown(dict, word), word);
+    assert.ok(followers(dict, word.split(" ")[1]).filter((w) => w.common).length >= 5, word);
+  }
 });

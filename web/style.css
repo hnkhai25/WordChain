@@ -90,6 +90,14 @@ input.tile::selection { background: rgb(42 26 48 / .2); color: var(--gold-ink); 
 #group-title { margin: 0 0 12px; color: var(--muted); }
 #group-title + .choices { margin-bottom: 22px; }
 #group { text-align: center; }
+/* Word chain */
+#games { margin-bottom: 18px; }
+#chain-title { margin: 0 0 16px; color: var(--muted); }
+#chain-options .letters { gap: 20px; }
+#chain-options .cap { flex: 1 1 220px; }
+#start-word { width: 100%; }
+#chain-head { font-size: 48px; line-height: 1; overflow-wrap: anywhere; }
+#play #chain .tile { width: auto; min-width: 104px; padding: 0 22px; text-transform: none; font-size: 56px; }
 
 #tools { position: absolute; top: 16px; right: 20px; display: flex; gap: 20px; }
 #tools button { display: grid; place-items: center; width: 48px; height: 48px; min-height: 0; padding: 0; }
@@ -205,6 +213,8 @@ summary { cursor: pointer; font-size: 26px; }
   #play:has(#chat:not([hidden])) { row-gap: 24px; }
   #play:has(#chat:not([hidden])) #board { padding: 22px 24px 20px; }
   #play:has(#chat:not([hidden])) #board .tile { width: 76px; height: 76px; font-size: 60px; }
+  #play:has(#chat:not([hidden])) #chain .tile { height: 76px; font-size: 44px; }
+  #play:has(#chat:not([hidden])) #chain-head { font-size: 36px; }
   #play:has(#chat:not([hidden])) #group { margin-top: 8px; }
   #play:has(#chat:not([hidden])) #turn { margin: 6px 0 10px; font-size: 30px; }
   #play:has(#chat:not([hidden])) #error { margin: 6px 0; }

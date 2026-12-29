@@ -130,10 +130,15 @@ class Rooms:
                 if not event["word"]:
                     raise RoomError(400)
             elif kind == "start":
-                letters = action.get("letters")
-                if not isinstance(letters, str) or len(letters) != 2 or not letters.isalpha():
-                    raise RoomError(400)
-                event["letters"] = letters.lower()
+                if "word" in action:  # word chain: the opening word
+                    event["word"] = clean_word(action["word"])
+                    if not event["word"]:
+                        raise RoomError(400)
+                else:
+                    letters = action.get("letters")
+                    if not isinstance(letters, str) or len(letters) != 2 or not letters.isalpha():
+                        raise RoomError(400)
+                    event["letters"] = letters.lower()
                 # The server draws the order so every machine sees the same one
                 ids = [m["id"] for m in room["members"].values()]
                 event["order"] = random.sample(ids, len(ids))

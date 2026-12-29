@@ -13,6 +13,13 @@ You need Python 3. There is nothing else to install.
 
 Your browser opens http://localhost:8025. Press `Ctrl+C` in the terminal to stop the server. If port 8025 is taken, pick another one: `python server.py 8001`.
 
+## Two ways to play
+
+- **Two letters (Hai chữ cái):** the game described above.
+- **Word chain (Nối từ):** each word must start with the last syllable of the previous one, so *con cá* can be followed by *cá heo*. The game suggests an opening word, or you type one from the dictionary. A player who cannot continue gives up and the next player gets the same syllable. The computer's levels have the same word limits as below, and the harder levels leave you fewer ways to continue.
+
+Both use the same dictionary and work in every mode below.
+
 ## Game modes
 
 - **Against the computer:** the computer knows up to 6 words on Easy, 15 on Medium, and the whole dictionary on Hard.

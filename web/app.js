@@ -1,4 +1,7 @@
-import { Game, buildDictionary, candidates, groupOf, initialsOf, shuffle, suggestLetters, tidy, wordKey } from "./logic.js";
+import {
+  ChainGame, Game, buildDictionary, candidates, followers, groupOf, initialsOf, isKnown, shuffle,
+  suggestLetters, suggestStart, tidy, wordKey,
+} from "./logic.js";
 import { isOnWiki } from "./wiki.js";
 import { Room } from "./room.js";
 import { EMOTIONS, THROWS, emotionIcon, floatUp, throwAt } from "./react.js";
@@ -39,22 +42,51 @@ function groupText(letters) {
   return `Nhóm ${name} · ${total} từ`;
 }
 
-function updateCount() {
+const chaining = () => selected("game") === "chain";
+// What a new game starts from: the opening word of a chain, or the two letters
+const chosenStart = () => (chaining() ? { word: tidy($("start-word").value) } : { letters: chosenLetters() });
+
+// Says what the chosen start gives, and whether a game can begin with it
+function describeStart() {
+  if (chaining()) {
+    const { word } = chosenStart();
+    if (word.split(" ").length !== 2) return { note: "Nhập từ mở đầu 2 tiếng, hoặc để máy đề xuất." };
+    if (!isKnown(dict, word)) return { note: `“${word}” không có trong từ điển, hãy chọn từ khác.` };
+    const next = word.split(" ")[1];
+    const n = followers(dict, next).filter((w) => w.key !== wordKey(word)).length;
+    return n ? { note: `Có ${n} từ bắt đầu bằng “${next}”.`, ready: true }
+      : { note: `Không có từ nào nối được sau “${word}”.` };
+  }
   const letters = chosenLetters();
-  const n = letters.length === 2 ? candidates(dict, letters).length : 0;
-  $("count").textContent = letters.length < 2
-    ? "Nhập hai chữ cái, hoặc để máy đề xuất."
-    : n ? `${groupText(letters)} trong từ điển.` : "Không có từ nào cho cặp này, hãy chọn cặp khác.";
-  $("start").disabled = !n && selected("mode") !== "online";
+  if (letters.length < 2) return { note: "Nhập hai chữ cái, hoặc để máy đề xuất." };
+  return candidates(dict, letters).length ? { note: `${groupText(letters)} trong từ điển.`, ready: true }
+    : { note: "Không có từ nào cho cặp này, hãy chọn cặp khác." };
+}
+
+function updateCount() {
+  const { note, ready } = describeStart();
+  $("count").textContent = note;
+  $("start").disabled = !ready && selected("mode") !== "online";
   $("start").textContent = selected("mode") !== "online" ? "Bắt đầu" : $("code").value.trim() ? "Vào phòng" : "Tạo phòng";
-  $("room-start").disabled = !n || !room || room.members.size < 2;
+  $("room-start").disabled = !ready || !room || room.members.size < 2;
 }
 
 function suggest() {
-  const [a, b] = suggestLetters(dict, selected("group"), chosenLetters());
-  $("letter1").value = a.toUpperCase();
-  $("letter2").value = b.toUpperCase();
+  if (chaining()) {
+    $("start-word").value = suggestStart(dict, tidy($("start-word").value));
+  } else {
+    const [a, b] = suggestLetters(dict, selected("group"), chosenLetters());
+    $("letter1").value = a.toUpperCase();
+    $("letter2").value = b.toUpperCase();
+  }
   updateCount();
+}
+
+function changeGame() {
+  $("letter-options").hidden = chaining();
+  $("chain-options").hidden = !chaining();
+  if (chaining() && !$("start-word").value) suggest();
+  else updateCount();
 }
 
 function addPlayer() {
@@ -88,14 +120,17 @@ function submitSetup() {
   const players = selected("mode") === "bot"
     ? [{ name: "Bạn", you: true }, { name: "Máy", bot: selected("level") }]
     : [...$("names").querySelectorAll("input")].map((i) => ({ name: i.value.trim() || i.placeholder }));
-  startGame(chosenLetters(), shuffle(players.map((p, color) => ({ ...p, color }))));
+  startGame(chosenStart(), shuffle(players.map((p, color) => ({ ...p, color }))));
 }
 
-function startGame(letters, players) {
-  game = new Game(dict, letters, players);
-  $("tile1").textContent = game.letters[0];
-  $("tile2").textContent = game.letters[1];
-  $("group").textContent = groupText(game.letters);
+function startGame({ word, letters }, players) {
+  game = word ? new ChainGame(dict, word, players) : new Game(dict, letters, players);
+  $("tiles").hidden = !!game.chain;
+  $("chain").hidden = !game.chain;
+  $("tile1").textContent = game.letters[0] || "";
+  $("tile2").textContent = game.letters[1] || "";
+  $("group").textContent = game.chain ? "" : groupText(game.letters); // a chain fills it in every turn
+  $("word").placeholder = "";
   $("leave").textContent = room ? "Rời phòng" : "Ván mới";
   $("left").replaceChildren();
   $("right").replaceChildren();
@@ -157,6 +192,12 @@ function nextTurn() {
   const { current } = game;
   const mine = isMine(current);
   renderCards();
+  if (game.chain) {
+    $("chain-head").textContent = game.last.split(" ")[0];
+    $("chain-next").textContent = game.syllable;
+    $("group").textContent = `Nối tiếp tiếng “${game.syllable}” · còn ${game.missed.length} từ trong từ điển`;
+    $("word").placeholder = `${game.syllable} …`;
+  }
   $("turn").textContent = current.bot ? "Máy đang nghĩ…"
     : current.you ? "Đến lượt bạn" : `Đến lượt ${current.name}`;
   $("turn").className = `c${current.color}`;
@@ -263,7 +304,11 @@ function showResult() {
   $("verdict").textContent = game.exhausted ? "Hoà! Đã tìm hết mọi từ."
     : winner.bot ? "Máy thắng rồi!"
     : winner.you ? "Bạn là Vua Tiếng Việt!" : `${winner.name} là Vua Tiếng Việt!`;
-  $("summary").textContent = `Hai chữ cái: ${game.letters.toUpperCase().split("").join(" – ")} · ${groupText(game.letters)}`;
+  const chained = game.players.reduce((sum, p) => sum + p.score, 0);
+  $("summary").textContent = game.chain
+    ? `Nối từ · mở đầu “${game.start}” · đã nối ${chained} từ`
+    : `Hai chữ cái: ${game.letters.toUpperCase().split("").join(" – ")} · ${groupText(game.letters)}`;
+  $("missed-title").textContent = game.chain ? `Có thể nối tiếp “${game.syllable}”` : "Từ bỏ lỡ";
   $("faces").replaceChildren(...game.players.map((p) => {
     const face = el("span", p.out ? "😭" : "😄", "face");
     face.setAttribute("role", "img");
@@ -282,7 +327,9 @@ function showResult() {
     details.append(el("summary", `${rare.length} từ ít gặp hơn`), wordList(rare));
     $("missed").append(details);
   }
-  if (!game.missed.length) $("missed").append(el("p", "Không bỏ lỡ từ nào.", "note"));
+  if (!game.missed.length) {
+    $("missed").append(el("p", game.chain ? "Không còn từ nào nối được." : "Không bỏ lỡ từ nào.", "note"));
+  }
   show("result");
   $("verdict").focus();
 }
@@ -537,7 +584,7 @@ async function applyEvent(event) {
     dict = fresh;
     const drawn = (event.order || []).filter((id) => room.members.has(id));
     const ids = [...drawn, ...[...room.members.keys()].filter((id) => !drawn.includes(id))];
-    startGame(event.letters, ids.map((id) => ({
+    startGame(event, ids.map((id) => ({
       id, name: room.members.get(id), you: id === room.id, color: room.colors.get(id),
     })));
   } else if (isTurn && event.type === "word") {
@@ -571,7 +618,9 @@ $("theme").onclick = () => {
 };
 renderTheme();
 
-$("suggest").onclick = suggest;
+$("suggest").onclick = $("suggest-word").onclick = suggest;
+for (const radio of document.querySelectorAll("input[name=game]")) radio.onchange = changeGame;
+$("start-word").oninput = updateCount;
 // Changing the group immediately suggests a new pair from it
 for (const radio of document.querySelectorAll("input[name=group]")) radio.onchange = suggest;
 $("add-player").onclick = addPlayer;
@@ -614,7 +663,7 @@ $("answer").onsubmit = (e) => { e.preventDefault(); submitWord($("word").value);
 $("accept").onclick = () => acceptWord(tidy($("word").value));
 $("word").oninput = hideUnknown;
 $("give-up").onclick = giveUp;
-$("room-start").onclick = () => room.send({ type: "start", letters: chosenLetters() }).catch(() => {});
+$("room-start").onclick = () => room.send({ type: "start", ...chosenStart() }).catch(() => {});
 $("room-leave").onclick = () => { if (!closesRoomForOthers() || confirm(HOST_WARNING)) leaveRoom(); };
 addEventListener("pagehide", () => room?.away());
 $("chat-form").onsubmit = sendChat;
@@ -633,7 +682,7 @@ $("leave").onclick = () => {
     if (!warning || confirm(warning)) leaveRoom();
     return;
   }
-  if (!game.used.size || confirm("Bỏ ván đang chơi để bắt đầu ván mới?")) newGame();
+  if (!game.players.some((p) => p.score) || confirm("Bỏ ván đang chơi để bắt đầu ván mới?")) newGame();
 };
 
 async function load(file, optional = false) {
@@ -652,6 +701,7 @@ try {
   dict = await loadDictionary();
   addPlayer();
   addPlayer();
+  changeGame();
   suggest();
   const invited = new URLSearchParams(location.search).get("room");
   if (invited) {
