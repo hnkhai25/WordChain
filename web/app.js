@@ -314,7 +314,7 @@ async function enterRoom(code = $("code").value.trim().toUpperCase()) {
   try {
     openRoom(await Room.enter(code, $("my-name").value.trim()));
   } catch (err) {
-    $("room-error").textContent = err.status === 404 ? "Không có phòng này, hãy kiểm tra lại mã."
+    $("room-error").textContent = [404, 410].includes(err.status) ? "Không có phòng này, hãy kiểm tra lại mã."
       : err.status === 409 ? "Phòng đã đủ 6 người." : "Không vào được phòng, hãy thử lại.";
     listShown = null; // vẽ lại để nút bấm được tiếp
     refreshRooms();
@@ -337,9 +337,10 @@ function openRoom(newRoom) {
       }
     },
     onOffline: (offline) => { $("offline").hidden = !offline; },
-    onClosed: () => {
+    onClosed: (status) => {
       closeRoom();
-      $("room-error").textContent = "Bạn đã bị ngắt khỏi phòng.";
+      $("room-error").textContent = status === 410 ? "Chủ phòng đã rời nên phòng đã đóng." : "Bạn đã bị ngắt khỏi phòng.";
+      $("room-error").scrollIntoView({ block: "center" });
     },
   });
 }
@@ -358,6 +359,10 @@ function closeRoom() {
   updateMode();
   show("setup");
 }
+
+// Chủ phòng rời là đóng phòng của mọi người, nên hỏi lại cho chắc
+const closesRoomForOthers = () => room.hostId === room.id && room.members.size > 1;
+const HOST_WARNING = "Bạn là chủ phòng, rời đi sẽ đóng phòng của mọi người. Rời phòng?";
 
 async function leaveRoom() {
   room.send({ type: "leave" }).catch(() => {}); // không gửi được thì server tự loại sau
@@ -526,13 +531,16 @@ $("accept").onclick = () => acceptWord(tidy($("word").value));
 $("word").oninput = hideUnknown;
 $("give-up").onclick = giveUp;
 $("room-start").onclick = () => room.send({ type: "start", letters: chosenLetters() }).catch(() => {});
-$("room-leave").onclick = leaveRoom;
+$("room-leave").onclick = () => { if (!closesRoomForOthers() || confirm(HOST_WARNING)) leaveRoom(); };
+addEventListener("pagehide", () => room?.away());
 $("chat-form").onsubmit = sendChat;
 $("again").onclick = () => (room ? (suggest(), showLobby()) : newGame());
 $("leave").onclick = () => {
   if (room) {
     const stillIn = game.players.some((p) => p.you && !p.out); // người vào xem thì không mất gì
-    if (!stillIn || confirm("Rời phòng? Nếu đang chơi, bạn sẽ bị tính thua.")) leaveRoom();
+    const warning = closesRoomForOthers() ? HOST_WARNING
+      : stillIn ? "Rời phòng? Nếu đang chơi, bạn sẽ bị tính thua." : null;
+    if (!warning || confirm(warning)) leaveRoom();
     return;
   }
   if (!game.used.size || confirm("Bỏ ván đang chơi để bắt đầu ván mới?")) newGame();

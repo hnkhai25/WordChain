@@ -41,6 +41,12 @@ export class Room {
     this.sync();
   }
 
+  // Gọi lúc trang sắp đóng: sendBeacon vẫn gửi được khi trang đã tắt
+  away() {
+    const body = JSON.stringify({ type: "away", token: this.token });
+    navigator.sendBeacon(`api/rooms/${this.code}/act`, new Blob([body], { type: "application/json" }));
+  }
+
   close() {
     this.closed = true;
     clearTimeout(this.timer);
@@ -63,7 +69,7 @@ export class Room {
         headers: { "X-Token": this.token }, signal: AbortSignal.timeout(8000),
       });
       if (this.closed) return;
-      if (res.status === 403 || res.status === 404) return this.handlers.onClosed();
+      if ([403, 404, 410].includes(res.status)) return this.handlers.onClosed(res.status);
       if (!res.ok) throw new Error(res.status);
       const { events } = await res.json();
       for (const event of events) {

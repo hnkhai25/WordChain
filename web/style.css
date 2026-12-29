@@ -112,7 +112,7 @@ input.tile::selection { background: rgb(42 26 48 / .2); color: var(--gold-ink); 
 main:has(#play:not([hidden])) { max-width: 1180px; }
 #play { display: grid; grid-template: "left board right" auto "left chat right" 1fr / minmax(0, 1fr) minmax(0, 520px) minmax(0, 1fr); gap: 32px 40px; align-items: start; }
 #chat { grid-area: chat; z-index: 2; padding: 22px 16px 16px; } /* nổi trên lớp tuyết đọng */
-#chat-log { list-style: none; margin: 0 0 14px; padding: 0; height: 110px; overflow-y: auto; overflow-wrap: anywhere; }
+#chat-log { list-style: none; margin: 0 0 14px; padding: 0; height: clamp(140px, 100vh - 630px, 420px); overflow-y: auto; overflow-wrap: anywhere; }
 #chat-log:empty::before { content: "Chưa ai nói gì…"; color: var(--muted); }
 #chat-log strong { font-weight: 400; color: var(--mark); }
 #chat-form { display: flex; gap: 18px; }
@@ -163,15 +163,16 @@ summary { cursor: pointer; font-size: 26px; }
   #setup .letters input.tile { width: 76px; height: 76px; font-size: 58px; }
   #setup .note { margin-top: 8px; }
   #start { min-height: 46px; font-size: 28px; }
+}
+@media (min-width: 701px) {
   /* Trong phòng: thu bàn chơi lại để khung chat nằm vừa màn hình */
   #play:has(#chat:not([hidden])) { row-gap: 24px; }
   #play:has(#chat:not([hidden])) #board { padding: 22px 24px 20px; }
-  #play:has(#chat:not([hidden])) .tile { width: 76px; height: 76px; font-size: 60px; }
+  #play:has(#chat:not([hidden])) #board .tile { width: 76px; height: 76px; font-size: 60px; }
   #play:has(#chat:not([hidden])) #group { margin-top: 8px; }
   #play:has(#chat:not([hidden])) #turn { margin: 6px 0 10px; font-size: 30px; }
   #play:has(#chat:not([hidden])) #error { margin: 6px 0; }
   #play:has(#chat:not([hidden])) #board > .row { margin-top: 6px; }
-  #chat-log { height: 58px; }
 }
 @media (max-width: 700px) {
   h1 { gap: 10px; }

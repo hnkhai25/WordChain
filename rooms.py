@@ -14,6 +14,7 @@ MAX_MEMBERS = 6
 MAX_ROOMS = 50
 MEMBER_TIMEOUT = 75  # giây; tab chạy nền có thể chỉ hỏi server mỗi phút một lần
 ROOM_TIMEOUT = 600
+AWAY_GRACE = 8  # giây chờ chủ phòng quay lại sau khi trang bị đóng (tải lại trang thì kịp)
 CODE_CHARS = "ABCDEGHKLMNPQRSTUVXY"
 CHAT_LENGTH = 200
 CHAT_GAP = 0.5  # giây giữa hai tin của một người
@@ -52,7 +53,7 @@ class Rooms:
         with self.lock:
             now = self.clock()
             self.rooms = {c: r for c, r in self.rooms.items() if now - r["seen"] < ROOM_TIMEOUT}
-            if len(self.rooms) >= MAX_ROOMS:
+            if sum(not r.get("closed") for r in self.rooms.values()) >= MAX_ROOMS:
                 raise RoomError(503)
             code = None
             while code is None or code in self.rooms:
@@ -64,6 +65,7 @@ class Rooms:
         with self.lock:
             room = self._room(code)
             self._drop_silent(room)
+            room = self._room(code)  # chủ phòng vừa bị loại thì phòng đã đóng
             if len(room["members"]) >= MAX_MEMBERS:
                 raise RoomError(409)
             return self._add(code, name)
@@ -99,7 +101,7 @@ class Rooms:
             room = self._room(code)
             self._member(room, token)
             self._drop_silent(room)
-            return room["events"][max(0, since):]
+            return self._room(code)["events"][max(0, since):]
 
     def act(self, code, token, action):
         with self.lock:
@@ -112,6 +114,12 @@ class Rooms:
                 if is_host:
                     room["playing"] = False
                 return
+            if kind == "away":  # trang của một người đang đóng hoặc tải lại
+                if is_host:  # không thấy quay lại trong ít giây thì coi như đã ngắt
+                    member["seen"] = self.clock() - MEMBER_TIMEOUT + AWAY_GRACE
+                return
+            if kind == "leave" and is_host:
+                return self._close(room)
             event = {"type": kind, "id": player}
             if kind == "word":
                 event["word"] = clean_word(action.get("word"))
@@ -142,7 +150,13 @@ class Rooms:
     def _room(self, code):
         if code not in self.rooms:
             raise RoomError(404)
+        if self.rooms[code].get("closed"):
+            raise RoomError(410)
         return self.rooms[code]
+
+    def _close(self, room):
+        """Chủ phòng đi thì đóng phòng. Giữ lại cái vỏ một lúc để người còn lại biết vì sao."""
+        room.update(closed=True, members={}, events=[], playing=False, seen=self.clock())
 
     def _member(self, room, token):
         member = room["members"].get(token)
@@ -164,7 +178,10 @@ class Rooms:
 
     def _drop_silent(self, room):
         now = self.clock()
+        host = next(iter(room["members"]), None)  # đứng đầu danh sách nên được xét trước tiên
         for token, member in list(room["members"].items()):
             if now - member["seen"] > MEMBER_TIMEOUT:
+                if token == host:
+                    return self._close(room)
                 del room["members"][token]
                 room["events"].append({"type": "leave", "id": member["id"]})

@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from rooms import MEMBER_TIMEOUT, RoomError, Rooms
+from rooms import AWAY_GRACE, MEMBER_TIMEOUT, RoomError, Rooms
 
 
 class RoomsTest(unittest.TestCase):
@@ -38,6 +38,33 @@ class RoomsTest(unittest.TestCase):
         for _ in range(4):
             self.rooms.join(self.code, "x")
         self.assertEqual(self.status(self.rooms.join, self.code, "x"), 409)
+
+    def assert_closed(self):
+        self.assertEqual(self.status(self.events, self.b), 410)
+        self.assertEqual(self.status(self.rooms.join, self.code, "x"), 410)
+        self.assertEqual(self.rooms.listing(), [])
+
+    def test_room_closes_when_host_leaves(self):
+        self.rooms.act(self.code, self.b["token"], {"type": "leave"})  # khách đi thì phòng vẫn còn
+        self.assertEqual(self.events(self.a)[-1], {"type": "leave", "id": 2})
+        self.b = self.rooms.join(self.code, "B")
+        self.rooms.act(self.code, self.a["token"], {"type": "leave"})
+        self.assert_closed()
+
+    def test_room_closes_when_host_goes_silent(self):
+        self.now = MEMBER_TIMEOUT + 1
+        self.assert_closed()
+
+    def test_host_closing_the_page(self):
+        self.rooms.act(self.code, self.a["token"], {"type": "away"})
+        self.now = AWAY_GRACE - 1
+        self.events(self.a)  # tải lại trang: quay lại kịp thì phòng còn
+        self.now = AWAY_GRACE + 2
+        self.assertEqual(len(self.events(self.b)), 2)
+        self.rooms.act(self.code, self.b["token"], {"type": "away"})  # khách thì không bị rút ngắn
+        self.rooms.act(self.code, self.a["token"], {"type": "away"})
+        self.now += AWAY_GRACE + 1
+        self.assert_closed()
 
     def test_chat(self):
         def say(who, text):
