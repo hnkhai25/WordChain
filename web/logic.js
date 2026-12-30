@@ -73,6 +73,43 @@ export const syllablesOf = (texts) => new Set([].concat(texts).join("\n").split(
 // A syllable no dictionary word has is most likely a typo, such as "lieu" for "liệu"
 export const hasUnknownSyllable = (syllables, text) => wordKey(text).split(" ").some((s) => !syllables.has(s));
 
+// Spellings often mixed up: these starts, hỏi / ngã, and the mark on a vowel (o / ô / ơ...)
+const MIXED_STARTS = [["s", "x"], ["ch", "tr"], ["d", "gi"], ["l", "n"]];
+const VOWEL_MARKS = { a: ["", "\u0302", "\u0306"], e: ["", "\u0302"], o: ["", "\u0302", "\u031b"], u: ["", "\u031b"] };
+
+// The syllables that differ from this one by a single such mistake
+function variants(syllable) {
+  const out = new Set();
+  for (const pair of MIXED_STARTS) {
+    for (const [a, b] of [pair, [...pair].reverse()]) {
+      if (syllable.startsWith(a)) out.add(b + syllable.slice(a.length));
+    }
+  }
+  const parts = syllable.normalize("NFD");
+  for (const [a, b] of [["\u0309", "\u0303"], ["\u0303", "\u0309"]]) {
+    if (parts.includes(a)) out.add(parts.replace(a, b).normalize("NFC"));
+  }
+  const letters = [...syllable.normalize("NFC")];
+  letters.forEach((letter, i) => {
+    const [base, ...marks] = letter.normalize("NFD");
+    const tone = marks.join("").match(TONES)?.[0] ?? "";
+    for (const mark of VOWEL_MARKS[base] || []) {
+      out.add([...letters.slice(0, i), (base + mark + tone).normalize("NFC"), ...letters.slice(i + 1)].join(""));
+    }
+  });
+  out.delete(syllable);
+  return [...out];
+}
+
+// A dictionary word this unknown one is probably a misspelling of, common words first, or null.
+export function lookalike(dict, input) {
+  const [a, b] = tidy(input).split(" ");
+  const found = [...variants(a).map((x) => `${x} ${b}`), ...variants(b).map((y) => `${a} ${y}`)]
+    .map((w) => dict.words.get(wordKey(w)))
+    .filter((entry) => entry && entry.key !== wordKey(input));
+  return (found.find((entry) => entry.common) ?? found[0])?.text ?? null;
+}
+
 export const isKnown = (dict, text) => dict.words.has(wordKey(text));
 
 // Add a word a player accepted, so later games accept it too.

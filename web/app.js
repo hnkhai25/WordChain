@@ -1,5 +1,5 @@
 import {
-  ChainGame, Game, Scoreboard, buildDictionary, buildMisspellings, candidates, followers, groupOf, hasUnknownSyllable, initialsOf, isKnown, nextRoundOrder, shuffle,
+  ChainGame, Game, Scoreboard, buildDictionary, buildMisspellings, candidates, followers, groupOf, hasUnknownSyllable, initialsOf, isKnown, lookalike, nextRoundOrder, shuffle,
   suggestLetters, suggestStart, syllablesOf, tidy, wordKey, wordList as parseList,
 } from "./logic.js";
 import { isOnWiki } from "./wiki.js";
@@ -323,9 +323,11 @@ async function checkOnline(word) {
     $("error").textContent = `“${word}” viết sai chính tả, đúng là “${right}”.`;
     return sfx("wrong");
   }
-  // Wikipedia has typos too, so it is not asked about an unheard-of syllable: the players decide
-  if (hasUnknownSyllable(dict.syllables, word)) {
-    $("error").textContent = `Không tìm thấy “${word}”, hãy kiểm tra lại chính tả.`;
+  // Wikipedia has typos too, so it is not asked about a likely one: the players decide
+  const meant = lookalike(dict, word);
+  if (meant || hasUnknownSyllable(dict.syllables, word)) {
+    $("error").textContent = meant ? `Có phải bạn muốn gõ “${meant}”?`
+      : `Không tìm thấy “${word}”, hãy kiểm tra lại chính tả.`;
     $("accept").hidden = false;
     return sfx("wrong");
   }

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  ChainGame, Game, Scoreboard, buildDictionary, buildMisspellings, candidates, followers, groupOf, hasFunctionWord, hasUnknownSyllable, initialsOf, isKnown, nextRoundOrder,
+  ChainGame, Game, Scoreboard, buildDictionary, buildMisspellings, candidates, followers, groupOf, hasFunctionWord, hasUnknownSyllable, initialsOf, isKnown, lookalike, nextRoundOrder,
   suggestLetters, suggestStart, syllablesOf, wordKey, wordList,
 } from "../web/logic.js";
 import { hasPhrase, isOnWiki } from "../web/wiki.js";
@@ -251,4 +251,11 @@ test("Wikipedia: tiếng sau thuộc về từ kế tiếp thì không tính", (
   assert.ok(!hasPhrase("Nuôi cá bè phát triển trên sông", "bè phát", isWord));
   assert.ok(hasPhrase("Nuôi cá bè phát triển trên sông", "bè phát")); // only the dictionary can tell
   assert.ok(hasPhrase("Nhiều người thích ăn há cảo, bánh bao", "há cảo", isWord));
+});
+
+test("từ gần giống một từ có sẵn thì bị nghi là viết sai", () => {
+  const full = buildDictionary([read("dictionary.txt"), read("wiktionary.txt")]);
+  assert.equal(lookalike(full, "mọc nhĩ"), "mộc nhĩ");
+  assert.equal(lookalike(full, "kiệt suất"), "kiệt xuất");
+  for (const w of ["ham chơi", "giả ngu", "thái cát", "số sáu", "chó con", "nhĩ căn"]) assert.equal(lookalike(full, w), null, w);
 });
