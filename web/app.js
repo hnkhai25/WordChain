@@ -1,6 +1,6 @@
 import {
-  ChainGame, Game, Scoreboard, buildDictionary, buildMisspellings, candidates, followers, groupOf, initialsOf, isKnown, nextRoundOrder, shuffle,
-  suggestLetters, suggestStart, tidy, wordKey, wordList as parseList,
+  ChainGame, Game, Scoreboard, buildDictionary, buildMisspellings, candidates, followers, groupOf, hasUnknownSyllable, initialsOf, isKnown, nextRoundOrder, shuffle,
+  suggestLetters, suggestStart, syllablesOf, tidy, wordKey, wordList as parseList,
 } from "./logic.js";
 import { isOnWiki } from "./wiki.js";
 import { Room } from "./room.js";
@@ -321,6 +321,12 @@ async function checkOnline(word) {
   const right = dict.misspelled.get(wordKey(word));
   if (right) { // a known misspelling is refused, even though Wikipedia may contain it
     $("error").textContent = `“${word}” viết sai chính tả, đúng là “${right}”.`;
+    return sfx("wrong");
+  }
+  // Wikipedia has typos too, so it is not asked about an unheard-of syllable: the players decide
+  if (hasUnknownSyllable(dict.syllables, word)) {
+    $("error").textContent = `Không tìm thấy “${word}”, hãy kiểm tra lại chính tả.`;
+    $("accept").hidden = false;
     return sfx("wrong");
   }
   const id = lookup;
@@ -836,7 +842,10 @@ async function loadDictionary() {
   ]);
   const banned = parseList(vulgar);
   // the first line for a word wins, so the player's own words go before Wiktionary's
-  return { ...buildDictionary([main, custom, wiktionary], banned), misspelled: buildMisspellings(misspelled), banned };
+  return {
+    ...buildDictionary([main, custom, wiktionary], banned), banned, misspelled: buildMisspellings(misspelled),
+    syllables: syllablesOf([main, wiktionary]), // not the added words: one of them may itself be a typo
+  };
 }
 
 try {

@@ -65,6 +65,14 @@ export function buildMisspellings(text) {
   return list;
 }
 
+// Every syllable used by these word lists
+export const syllablesOf = (texts) => new Set([].concat(texts).join("\n").split("\n")
+  .map((line) => line.trim()).filter((line) => line && !line.startsWith("#"))
+  .flatMap((line) => wordKey(line.replace(/^\*/, "")).split(" ")));
+
+// A syllable no dictionary word has is most likely a typo, such as "lieu" for "liệu"
+export const hasUnknownSyllable = (syllables, text) => wordKey(text).split(" ").some((s) => !syllables.has(s));
+
 export const isKnown = (dict, text) => dict.words.has(wordKey(text));
 
 // Add a word a player accepted, so later games accept it too.

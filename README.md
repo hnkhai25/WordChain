@@ -42,7 +42,7 @@ The buttons in the top right corner switch between the night scene (dark mode, t
 ## How words are checked
 
 1. **Dictionary:** about 50,000 two-syllable words, stored locally. Proper names are not included.
-2. **Wikipedia:** for anything else, the game searches Vietnamese Wikipedia. If the two syllables appear side by side in an article, the word counts automatically. This check does not understand meaning either, so some nonsense can pass. Common misspellings listed in `web/misspelled.txt` are refused with the correct spelling. Phrases containing a function word such as *không* (not) or *của* (of) are never accepted this way.
+2. **Wikipedia:** for anything else, the game searches Vietnamese Wikipedia. If the two syllables appear side by side in an article, the word counts automatically. This check does not understand meaning either, so some nonsense can pass. Common misspellings listed in `web/misspelled.txt` are refused with the correct spelling. A syllable that no dictionary word uses is treated as a likely typo: Wikipedia is not asked, and only the players can accept the word. Phrases containing a function word such as *không* (not) or *của* (of) are never accepted this way.
 3. **Players:** if Wikipedia has no match or cannot be reached, you can still accept the word with the "Vẫn tính từ này" (count it anyway) button.
 
 Words accepted in steps 2 and 3 are saved to `web/custom-words.txt`. By default only the computer running the server can save them. To undo one, delete its line and reload the page.

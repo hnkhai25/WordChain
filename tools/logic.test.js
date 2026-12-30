@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  ChainGame, Game, Scoreboard, buildDictionary, buildMisspellings, candidates, followers, groupOf, hasFunctionWord, initialsOf, isKnown, nextRoundOrder,
-  suggestLetters, suggestStart, wordKey, wordList,
+  ChainGame, Game, Scoreboard, buildDictionary, buildMisspellings, candidates, followers, groupOf, hasFunctionWord, hasUnknownSyllable, initialsOf, isKnown, nextRoundOrder,
+  suggestLetters, suggestStart, syllablesOf, wordKey, wordList,
 } from "../web/logic.js";
 import { hasPhrase, isOnWiki } from "../web/wiki.js";
 
@@ -238,4 +238,10 @@ test("đổi từ giữa ván: có người chịu thua thì người đưa ra t
   assert.equal(score.addRound(g).name, "B");
   assert.deepEqual(g.players.map((p) => score.of(p)), [0, 1, 0]);
   assert.equal(score.played, 1);
+});
+
+test("tiếng không có trong từ điển thì không hỏi Wikipedia", () => {
+  const syllables = syllablesOf([read("dictionary.txt"), read("wiktionary.txt")]);
+  for (const w of ["nhiên lieu", "ngưòi ta", "học sih"]) assert.ok(hasUnknownSyllable(syllables, w), w);
+  for (const w of ["nhiên liệu", "há cảo", "giả ngu", "ham chơi", "hoà bình"]) assert.ok(!hasUnknownSyllable(syllables, w), w);
 });
