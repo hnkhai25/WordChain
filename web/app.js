@@ -195,15 +195,15 @@ function renderScore(node, players) {
   node.replaceChildren(el("small", `Tỉ số sau ${score.played} ván`), ...line);
 }
 
-// Words per player in every round of this game, shown once a second round has begun
+// Words per player in every round of the finished game, shown if it had more than one round
 function renderRounds() {
   const rounds = game.rounds.length
     ? [...game.rounds, new Map(game.players.map((p) => [Scoreboard.keyOf(p), p.score]))] : [];
   const first = Math.max(0, rounds.length - 5); // only the latest rounds fit
   const total = (p) => rounds.reduce((sum, r) => sum + (r.get(Scoreboard.keyOf(p)) || 0), 0);
-  for (const box of document.querySelectorAll(".rounds")) {
-    box.hidden = !rounds.length;
-    if (!rounds.length) continue;
+  const box = $("rounds");
+  box.hidden = !rounds.length;
+  if (rounds.length) {
     const row = (cells) => {
       const tr = el("tr");
       tr.append(...cells);
@@ -247,7 +247,6 @@ function nextTurn() {
   const { current } = game;
   const mine = isMine(current);
   renderCards();
-  renderRounds();
   if (game.chain) {
     $("chain-head").textContent = game.last.split(" ")[0];
     $("chain-next").textContent = game.syllable;
@@ -572,8 +571,10 @@ function addChat(event) {
   line.append(el("strong", `${name}: `), event.text); // inserted as text, never as HTML
   if (event.n) {
     chats.set(event.n, { name, color, text: event.text, line });
-    const reply = el("button", "Trả lời", "reply");
+    const reply = el("button", "↩", "reply");
     reply.type = "button";
+    reply.title = "Trả lời";
+    reply.setAttribute("aria-label", "Trả lời");
     reply.onclick = () => { setReply(event.n); $("chat-text").focus(); };
     line.append(" ", reply);
   }

@@ -134,15 +134,15 @@ main:has(#play:not([hidden])) { max-width: 1180px; }
 #chat-log:empty::before { content: "Chưa ai nói gì…"; color: var(--muted); }
 #chat-log strong { font-weight: 400; color: var(--player, var(--mark)); }
 /* Words per player in each round */
-.rounds { max-height: 170px; overflow: auto; margin-top: 16px; }
-.rounds table { margin: 0 auto; border-collapse: collapse; font-size: 20px; line-height: 1.2; }
-.rounds th, .rounds td { padding: 0 10px; text-align: center; font-weight: 400; }
-.rounds th { color: var(--muted); border-bottom: 2px solid var(--lo); }
-.rounds td[class] { color: var(--player); text-align: left; }
+#rounds { overflow-x: auto; margin-top: 16px; }
+#rounds table { margin: 0 auto; border-collapse: collapse; font-size: 20px; line-height: 1.2; }
+#rounds th, #rounds td { padding: 0 10px; text-align: center; font-weight: 400; }
+#rounds th { color: var(--muted); border-bottom: 2px solid var(--lo); }
+#rounds td[class] { color: var(--player); text-align: left; }
 
 /* Replying: plain text buttons, without the pixel frame */
 #chat .quote, #chat .reply, #reply-cancel { min-height: 0; padding: 0; background: none; box-shadow: none; font-size: 18px; color: var(--muted); }
-#chat .reply { text-decoration: underline; opacity: .7; }
+#chat .reply { padding: 0 6px; line-height: 1; opacity: .6; }
 #chat .reply:hover { opacity: 1; }
 #chat .quote { display: block; max-width: 100%; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-left: 4px solid var(--player); padding-left: 8px; }
 #reply-bar { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; color: var(--muted); font-size: 20px; }
@@ -250,7 +250,8 @@ summary { cursor: pointer; font-size: 26px; }
   #play:has(#chat:not([hidden])) #score { margin-bottom: 6px; font-size: 22px; }
   #play:has(#chat:not([hidden])) #turn { margin: 6px 0 10px; font-size: 30px; }
   #play:has(#chat:not([hidden])) #error { margin: 6px 0; }
-  #play:has(#chat:not([hidden])) #board > .row { margin-top: 6px; }
+  #play:has(#chat:not([hidden])) #board > .row { margin-top: 6px; gap: 12px; }
+  #play:has(#chat:not([hidden])) #board > .row button { padding: 6px 12px; font-size: 21px; } /* the host has three: keep one line */
 }
 @media (max-width: 700px) {
   h1 { gap: 10px; }
