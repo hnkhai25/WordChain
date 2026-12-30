@@ -5,6 +5,10 @@ const SOUNDS = {
   turn: { type: "triangle", volume: 0.25, notes: [[659, 0, 0.12], [880, 0.12, 0.22]] },
   correct: { type: "sine", volume: 0.3, notes: [[523, 0, 0.09], [659, 0.08, 0.09], [784, 0.16, 0.2]] },
   wrong: { type: "sawtooth", volume: 0.12, notes: [[196, 0, 0.14], [147, 0.15, 0.25]] },
+  // chess: a piece set down, a piece taken, the king attacked
+  move: { type: "square", volume: 0.08, notes: [[330, 0, 0.05]] },
+  capture: { type: "square", volume: 0.12, notes: [[247, 0, 0.05], [165, 0.05, 0.11]] },
+  check: { type: "triangle", volume: 0.3, notes: [[988, 0, 0.09], [988, 0.12, 0.14]] },
 };
 const STORAGE_KEY = "muted";
 

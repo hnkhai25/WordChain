@@ -4,33 +4,35 @@ import {
 } from "./logic.js";
 import { isOnWiki } from "./wiki.js";
 import { Room } from "./room.js";
-import { EMOTIONS, THROWS, emotionIcon, floatUp, throwAt } from "./react.js";
-import { isMuted, play, setMuted, unlock } from "./sound.js";
+import { floatUp } from "./react.js";
+import { play } from "./sound.js";
+import { createSocial } from "./social.js";
+import { $, el, initTools, roomList } from "./ui.js";
 import "./scene.js";
 import "./snow.js";
 
-const $ = (id) => document.getElementById(id);
 const MAX_PLAYERS = 8;
 let dict, game, botTimer;
 let room = null; // not null while in a networked room
 let replaying = false; // no sounds while replaying old room events
-let listTimer, listShown; // open room list
 let lookup = 0; // bumped to ignore late Wikipedia results
-const chats = new Map(); // message number -> { name, color, text, thread }, what replies point at
-let replyTo = null; // number of the message being replied to
 let localScore = new Scoreboard(), localRoster = ""; // score on this machine, for the same players
 const scoreboard = () => (room ? room.score : localScore); // a room keeps its own
 
-function el(tag, text, className) {
-  const node = document.createElement(tag);
-  if (text != null) node.textContent = text;
-  if (className) node.className = className;
-  return node;
-}
+const social = createSocial({
+  room: () => room,
+  cardOf: (id) => game.players.find((p) => p.id === id)?.card,
+  sent: () => { if (game && !game.over && isMine(game.current)) $("word").focus(); },
+});
+const rooms = roomList({
+  game: "words",
+  visible: () => !$("setup").hidden && selected("mode") === "online",
+  onPick: (code) => enterRoom(code),
+});
 
 function show(id) {
   for (const s of ["loading", "setup", "lobby", "play", "result"]) $(s).hidden = s !== id;
-  if (id === "setup") refreshRooms();
+  if (id === "setup") rooms.refresh();
 }
 
 // ---------- Game setup ----------
@@ -154,21 +156,18 @@ function startGame({ word, letters }, players, rounds = []) {
     p.list = el("ol");
     const title = el("h2");
     title.append(el("span", room && p.you ? `${p.name} (bạn)` : p.name, "name"));
-    if (room) {
-      title.append(reactButton(p));
-      p.card.onclick = (e) => { if (!e.target.closest(".react-pop")) openReactions(p.card, p); };
-    }
+    if (room) social.makeReactive(p.card, title, p);
     title.append(p.count);
     p.card.append(title, p.list);
     $(i % 2 ? "right" : "left").append(p.card);
   });
   $("chat").hidden = !room; // only networked rooms have someone to chat with
-  closeReactions();
+  social.closeReactions();
   renderScore($("score"), game.players);
   // A spectator who joined mid-game has no card, so they send emotions from the chat box
   $("react-toggle").hidden = game.players.some((p) => p.you);
   show("play");
-  scrollChat();
+  social.scrollChat();
   nextTurn();
 }
 
@@ -264,7 +263,7 @@ function nextTurn() {
   $("word").value = "";
   setInputs(mine);
   if (current.bot) botTimer = setTimeout(botTurn, 900);
-  else if (mine && !$("chat-text").value && !replyTo) $("word").focus(); // do not take focus from a half-typed chat message
+  else if (mine && !$("chat-text").value && !social.replying()) $("word").focus(); // do not take focus from a half-typed chat message
   if (mine) sfx("turn");
 }
 
@@ -413,57 +412,22 @@ function showResult() {
 
 // ---------- Networked rooms ----------
 
-function renderRooms(rooms) {
-  const data = JSON.stringify(rooms);
-  if (data === listShown) return; // do not redraw, so a button being clicked is not replaced
-  listShown = data;
-  const items = rooms.map((r) => {
-    const info = el("div", `Phòng của ${r.host}`);
-    info.append(el("small", `${r.code} · ${r.players}/8 người · ${r.playing ? "đang chơi" : "đang chờ"}`));
-    const button = el("button", r.full ? "Đầy" : r.playing ? "Vào xem" : "Vào");
-    button.type = "button";
-    button.disabled = r.full;
-    button.onclick = () => { button.disabled = true; enterRoom(r.code); };
-    const li = el("li");
-    li.append(info, button);
-    return li;
-  });
-  $("room-list").replaceChildren(...(items.length ? items : [el("li", "Chưa có phòng nào. Hãy tạo phòng mới.")]));
-}
-
-// Refresh the list every 3 seconds, only while it is visible.
-async function refreshRooms() {
-  clearTimeout(listTimer);
-  if ($("setup").hidden || selected("mode") !== "online") return;
-  try {
-    const res = await fetch("api/rooms", { signal: AbortSignal.timeout(5000) });
-    if (!res.ok) throw new Error(res.status);
-    renderRooms((await res.json()).rooms);
-  } catch {
-    listShown = null;
-    $("room-list").replaceChildren(el("li", "Không tải được danh sách phòng."));
-  }
-  clearTimeout(listTimer);
-  listTimer = setTimeout(refreshRooms, 3000);
-}
-
 async function enterRoom(code = $("code").value.trim().toUpperCase()) {
   $("room-error").textContent = "";
   const name = $("my-name").value.trim();
   if (!name) {
     $("room-error").textContent = "Hãy nhập tên của bạn trước khi vào phòng.";
     $("my-name").focus();
-    listShown = null; // redraw so a clicked room button works again
-    return refreshRooms();
+    return rooms.redraw(); // so a clicked room button works again
   }
   $("start").disabled = true;
   try {
     openRoom(await Room.enter(code, name));
   } catch (err) {
     $("room-error").textContent = [404, 410].includes(err.status) ? "Không có phòng này, hãy kiểm tra lại mã."
-      : err.status === 409 ? "Phòng đã đủ 8 người." : "Không vào được phòng, hãy thử lại.";
-    listShown = null; // redraw so the button can be clicked again
-    refreshRooms();
+      : err.status === 409 ? "Phòng đã đủ 8 người."
+      : err.status === 422 ? "Mã này là phòng cờ vua." : "Không vào được phòng, hãy thử lại.";
+    rooms.redraw(); // so the button can be clicked again
   }
   updateCount();
 }
@@ -498,12 +462,7 @@ function closeRoom() {
   game = null;
   hideUnknown();
   $("offline").hidden = true;
-  $("chat").hidden = true;
-  closeReactions();
-  $("chat-log").replaceChildren();
-  chats.clear();
-  setReply(null);
-  $("chat-text").value = "";
+  social.reset();
   $("code").value = "";
   $("setup").prepend($("letters-field"));
   updateMode();
@@ -560,121 +519,6 @@ async function sendAction(action) {
   }
 }
 
-function scrollChat() {
-  $("chat-log").scrollTop = $("chat-log").scrollHeight;
-}
-
-function addChat(event) {
-  const name = room.members.get(event.id), color = room.colors.get(event.id);
-  const line = el("li", null, `c${color}`);
-  line.append(el("strong", `${name}: `), event.text); // inserted as text, never as HTML
-  // A reply sits indented under the message it answers, replies to a reply stay in that same thread
-  const answered = chats.get(event.reply)?.thread;
-  const thread = answered?.isConnected ? answered : line; // the old message may have been dropped
-  if (event.n) {
-    chats.set(event.n, { name, color, text: event.text, thread });
-    const reply = el("button", "↩", "reply");
-    reply.type = "button";
-    reply.title = "Trả lời";
-    reply.setAttribute("aria-label", "Trả lời");
-    reply.onclick = () => { setReply(event.n); $("chat-text").focus(); };
-    line.append(" ", reply);
-  }
-  if (thread !== line) {
-    const replies = thread.querySelector("ul") || thread.appendChild(el("ul"));
-    replies.append(line);
-  }
-  $("chat-log").append(thread); // a thread with a new reply moves down, so nobody misses it
-  while ($("chat-log").children.length > 100) $("chat-log").firstChild.remove();
-  scrollChat();
-}
-
-// Show which message the next one replies to, or nothing
-function setReply(number) {
-  replyTo = number;
-  const quoted = chats.get(number);
-  $("reply-bar").hidden = !quoted;
-  if (!quoted) return $("reply-to").replaceChildren();
-  $("reply-to").className = `c${quoted.color}`;
-  $("reply-to").replaceChildren("Trả lời ", el("strong", `${quoted.name}: `), quoted.text);
-}
-
-async function sendChat(event) {
-  event.preventDefault();
-  const input = $("chat-text");
-  const text = input.value.trim();
-  if (!text || !room) return;
-  input.value = "";
-  const reply = replyTo;
-  setReply(null);
-  try {
-    await room.send({ type: "chat", text, reply });
-  } catch {
-    if (room && !input.value) { // put it back so it can be sent again
-      input.value = text;
-      setReply(reply);
-    }
-  }
-}
-
-// ---------- Emotions and throwing ----------
-
-let popup = null; // the open picker
-
-function closeReactions() {
-  popup?.remove();
-  popup = null;
-}
-
-// Small button next to the name, showing the card is clickable (clicking anywhere on it works too)
-function reactButton(player) {
-  const button = el("button", player.you ? null : "🍅", "react-open");
-  button.type = "button";
-  if (player.you) button.append($("react-toggle").querySelector("svg").cloneNode(true));
-  button.title = player.you ? "Thả cảm xúc" : `Ném đồ vào ${player.name}`;
-  button.setAttribute("aria-label", button.title);
-  return button;
-}
-
-// Own card (or the chat button) offers emotions, another card offers things to throw at that player
-function openReactions(anchor, player) {
-  const wasOpen = popup?.parentElement === anchor;
-  closeReactions();
-  if (wasOpen) return;
-  const own = !player || player.you;
-  if (!own && !room.members.has(player.id)) return; // that player has left the room
-  popup = el("div", null, "react-pop");
-  popup.setAttribute("role", "group");
-  popup.setAttribute("aria-label", own ? "Cảm xúc" : `Ném vào ${player.name}`);
-  const choices = own
-    ? Object.entries(EMOTIONS).map(([kind, label]) => [kind, emotionIcon(kind), label])
-    : Object.entries(THROWS).map(([kind, [emoji, label]]) => [kind, emoji, label]);
-  for (const [kind, icon, label] of choices) {
-    const button = el("button", null, "emoji");
-    button.append(icon);
-    button.type = "button";
-    button.title = label;
-    button.setAttribute("aria-label", label);
-    button.onclick = () => { closeReactions(); sendReaction(kind, own ? undefined : player.id); };
-    popup.append(button);
-  }
-  anchor.append(popup);
-}
-
-function sendReaction(what, to) {
-  room.send({ type: "react", what, to }).catch(() => {}); // the server ignores clicks that come too fast
-  if (game && !game.over && isMine(game.current)) $("word").focus();
-}
-
-function showReaction(event) {
-  if ($("play").hidden) return;
-  const cardOf = (id) => game.players.find((p) => p.id === id)?.card;
-  const from = cardOf(event.id) || $("chat"); // spectators have no card
-  if (Object.hasOwn(EMOTIONS, event.what)) return floatUp(from, event.what);
-  const card = cardOf(event.to);
-  if (card && Object.hasOwn(THROWS, event.what)) throwAt(from, card, event.what);
-}
-
 // Every machine runs the same event sequence. Out-of-turn events are ignored the same way everywhere.
 async function applyEvent(event) {
   const playing = game && !game.over;
@@ -685,9 +529,9 @@ async function applyEvent(event) {
     const taken = new Set(room.colors.values());
     room.colors.set(event.id, [0, 1, 2, 3, 4, 5, 6, 7].find((color) => !taken.has(color)));
   } else if (event.type === "react") {
-    if (!replaying) showReaction(event); // not replayed after a reload
+    if (!replaying) social.showReaction(event); // not replayed after a reload
   } else if (event.type === "chat") {
-    addChat(event);
+    social.addChat(event);
   } else if (event.type === "leave") {
     room.members.delete(event.id);
     room.colors.delete(event.id);
@@ -715,8 +559,7 @@ async function applyEvent(event) {
     })), rounds);
     if (event.next) {
       const point = scorer ? ` ${scorer.name} được 1 điểm.` : " Lượt trước không ai được điểm.";
-      $("chat-log").append(el("li", `— Chủ phòng mở lượt ${rounds.length + 1}.${point} —`, "note"));
-      scrollChat();
+      social.note(`— Chủ phòng mở lượt ${rounds.length + 1}.${point} —`);
     }
   } else if (isTurn && event.type === "word") {
     applyWord(event.word);
@@ -730,24 +573,7 @@ async function applyEvent(event) {
 
 // ---------- Startup ----------
 
-function renderMute() {
-  $("mute").setAttribute("aria-pressed", isMuted());
-}
-$("mute").onclick = () => { setMuted(!isMuted()); renderMute(); };
-renderMute();
-for (const type of ["pointerdown", "click", "keydown"]) document.addEventListener(type, unlock, true);
-
-function renderTheme() {
-  const dark = document.documentElement.dataset.theme === "dark";
-  $("theme").setAttribute("aria-pressed", dark);
-}
-$("theme").onclick = () => {
-  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = next;
-  localStorage.setItem("theme", next);
-  renderTheme();
-};
-renderTheme();
+initTools();
 
 $("suggest").onclick = $("suggest-word").onclick = suggest;
 for (const radio of document.querySelectorAll("input[name=game]")) radio.onchange = changeGame;
@@ -786,7 +612,7 @@ function updateMode() {
   updateCount();
 }
 for (const radio of document.querySelectorAll("input[name=mode]")) {
-  radio.onchange = () => { updateMode(); refreshRooms(); };
+  radio.onchange = () => { updateMode(); rooms.refresh(); };
 }
 $("code").oninput = updateMode;
 $("my-name").oninput = () => { $("room-error").textContent = ""; };
@@ -810,14 +636,6 @@ $("next-round").onclick = async () => {
 };
 $("room-leave").onclick = () => { if (!closesRoomForOthers() || confirm(HOST_WARNING)) leaveRoom(); };
 addEventListener("pagehide", () => room?.away());
-$("chat-form").onsubmit = sendChat;
-$("react-toggle").onclick = () => openReactions($("chat"));
-// Clicking outside or pressing Esc closes the picker
-document.addEventListener("pointerdown", (e) => {
-  if (!e.target.closest(".react-pop, .player, #react-toggle")) closeReactions();
-});
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeReactions(); setReply(null); } });
-$("reply-cancel").onclick = () => { setReply(null); $("chat-text").focus(); };
 $("again").onclick = () => (room ? (suggest(), showLobby()) : newGame());
 $("leave").onclick = () => {
   if (room) {

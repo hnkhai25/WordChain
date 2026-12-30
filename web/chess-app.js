@@ -1,0 +1,504 @@
+// The chess page: two players on one machine, or in a room where everyone else watches.
+import { ChessMatch, Tally, VALUES, other, seatPlayers } from "./chess-logic.js";
+import { PIECE_NAMES, pieceIcon } from "./chess-pieces.js";
+import { floatUp } from "./react.js";
+import { Room } from "./room.js";
+import { play } from "./sound.js";
+import { createSocial } from "./social.js";
+import { $, el, initTools, roomList } from "./ui.js";
+import "./scene.js";
+import "./snow.js";
+
+const SIDE_NAMES = { w: "Trắng", b: "Đen" };
+const DRAWS = {
+  stalemate: "hết nước đi mà không bị chiếu", material: "không đủ quân để chiếu hết",
+  repetition: "thế cờ lặp lại 3 lần", fifty: "50 nước không ăn quân, không đi tốt", agreement: "hai bên đồng ý",
+};
+
+let match = null; // the game on the board
+let seats = null; // { w: player, b: player }
+let room = null; // not null while in a networked room
+let replaying = false; // no sounds while replaying old room events
+let flipped = false; // black at the bottom
+let selected = null; // square of the piece picked up
+let promoting = null; // { from, to } while the pawn's new piece is being chosen
+let sending = false; // waiting for the server to take a move
+let localTally = new Tally(), localNames = "", localSeats = null;
+const tally = () => (room ? room.tally : localTally);
+const squares = new Map(); // "e4" -> its button
+
+const social = createSocial({
+  room: () => room,
+  cardOf: (id) => seats && Object.values(seats).find((p) => p.id === id)?.card,
+});
+const rooms = roomList({
+  game: "chess",
+  visible: () => !$("setup").hidden && mode() === "online",
+  onPick: (code) => enterRoom(code),
+});
+
+const mode = () => document.querySelector("input[name=mode]:checked").value;
+
+function show(id) {
+  for (const s of ["setup", "lobby", "play"]) $(s).hidden = s !== id;
+  if (id === "setup") rooms.refresh();
+}
+
+// Whether this side is moved from this machine
+const isMine = (side) => !room || !!seats[side].you;
+const mySide = () => (room && seats ? ["w", "b"].find((side) => seats[side].you) : null);
+const nameOf = (side) => seats[side].name;
+
+function sfx(name) {
+  if (!replaying) play(name);
+}
+
+// ---------- Board ----------
+
+const FILES = "abcdefgh";
+
+function buildBoard() {
+  for (let rank = 8; rank >= 1; rank--) {
+    for (let file = 0; file < 8; file++) {
+      const square = FILES[file] + rank;
+      const button = el("button", null, (file + rank) % 2 ? "square dark" : "square light");
+      button.type = "button";
+      button.onclick = () => clickSquare(square);
+      squares.set(square, button);
+    }
+  }
+}
+
+// Put the squares in viewing order, with the coordinates along the two edges
+function arrange() {
+  const order = [...squares.keys()];
+  if (flipped) order.reverse();
+  order.forEach((square, i) => {
+    const button = squares.get(square);
+    button.dataset.file = i >= 56 ? square[0] : "";
+    button.dataset.rank = i % 8 === 0 ? square[1] : "";
+  });
+  $("squares").replaceChildren(...order.map((square) => squares.get(square)), $("promotion"));
+}
+
+function renderBoard() {
+  const moves = selected ? match.movesFrom(selected) : [];
+  const { last } = match;
+  for (const [square, button] of squares) {
+    const piece = match.pieceAt(square);
+    const target = moves.some((m) => m.to === square);
+    const capture = moves.some((m) => m.to === square && m.captured);
+    button.classList.toggle("selected", square === selected);
+    button.classList.toggle("target", target && !capture);
+    button.classList.toggle("capture", capture);
+    button.classList.toggle("last", last?.from === square || last?.to === square);
+    button.classList.toggle("check", match.check && piece?.type === "k" && piece.color === match.turn);
+    button.replaceChildren(...(piece ? [pieceIcon(piece.type, piece.color)] : []));
+    button.setAttribute("aria-label", [square, piece && `${PIECE_NAMES[piece.type]} ${SIDE_NAMES[piece.color]}`,
+      target && "đi được"].filter(Boolean).join(", "));
+    button.setAttribute("aria-pressed", square === selected);
+  }
+}
+
+function clickSquare(square) {
+  if (match.over || sending || promoting || !isMine(match.turn)) return;
+  if (selected && match.movesFrom(selected).some((m) => m.to === square)) {
+    const from = selected;
+    selected = null;
+    if (match.needsPromotion(from, square)) return askPromotion(from, square);
+    return submitMove(from, square);
+  }
+  // picking up another piece of the side to move, or putting this one back
+  selected = square !== selected && match.pieceAt(square)?.color === match.turn ? square : null;
+  renderBoard();
+}
+
+function askPromotion(from, to) {
+  promoting = { from, to };
+  renderBoard();
+  $("promotion").replaceChildren(...["q", "r", "b", "n"].map((type) => {
+    const button = el("button");
+    button.type = "button";
+    button.title = PIECE_NAMES[type];
+    button.setAttribute("aria-label", PIECE_NAMES[type]);
+    button.append(pieceIcon(type, match.turn));
+    button.onclick = () => { closePromotion(); submitMove(from, to, type); };
+    return button;
+  }));
+  $("promotion").hidden = false;
+  $("promotion").firstChild.focus();
+}
+
+function closePromotion() {
+  promoting = null;
+  $("promotion").hidden = true;
+}
+
+async function submitMove(from, to, promotion) {
+  if (!room) {
+    if (match.move(from, to, promotion)) afterMove();
+    return;
+  }
+  renderBoard();
+  sending = true; // the move shows when it comes back from the server
+  await send({ type: "move", from, to, promotion });
+}
+
+async function send(action) {
+  const sender = room;
+  $("error").textContent = "";
+  try {
+    await sender.send(action);
+  } catch {
+    if (room !== sender) return;
+    sending = false;
+    $("error").textContent = "Không gửi được, hãy thử lại.";
+  }
+}
+
+// ---------- Around the board ----------
+
+const points = (n) => (n % 1 ? `${Math.floor(n) || ""}½` : n);
+
+function renderScore() {
+  const score = tally();
+  $("score").hidden = !score.played;
+  const [a, b] = Object.values(seats).sort((x, y) => x.color - y.color); // same order when colors swap
+  const name = (p) => el("span", p.name, `c${p.color}`);
+  const wins = (p) => el("b", points(score.of(p.key)));
+  $("score").replaceChildren(el("small", `Tỉ số sau ${score.played} ván`),
+    name(a), " ", wins(a), " – ", wins(b), " ", name(b));
+}
+
+function statusText() {
+  const { result, turn } = match;
+  if (result) {
+    if (!result.winner) return `Hòa: ${DRAWS[result.reason]}`;
+    const winner = nameOf(result.winner), loser = nameOf(other(result.winner));
+    const how = result.reason === "checkmate" ? "Chiếu hết!"
+      : result.reason === "left" ? `${loser} đã rời ván.` : `${loser} chịu thua.`;
+    return `${how} ${winner} (${SIDE_NAMES[result.winner]}) thắng`;
+  }
+  const who = room && seats[turn].you ? `Đến lượt bạn (${SIDE_NAMES[turn]})`
+    : `Lượt ${SIDE_NAMES[turn]}: ${nameOf(turn)}`;
+  const offer = match.offer ? ` · ${nameOf(match.offer)} xin hòa` : "";
+  return who + (match.check ? " · Chiếu!" : "") + offer;
+}
+
+function renderCards() {
+  const { captured, result } = match;
+  const worth = (side) => captured[side].reduce((sum, type) => sum + VALUES[type], 0);
+  for (const side of ["w", "b"]) {
+    const player = seats[side];
+    const state = result ? (result.winner === side ? "winner" : "") : side === match.turn ? "active" : "";
+    player.card.className = `player c${player.color} ${state}`;
+    // what this player has taken from the other side
+    const lead = worth(other(side)) - worth(side);
+    player.taken.replaceChildren(...captured[other(side)].map((type) => pieceIcon(type, other(side))),
+      ...(lead > 0 ? [el("b", `+${lead}`)] : []));
+  }
+  $("top-player").replaceChildren(seats[flipped ? "w" : "b"].card);
+  $("bottom-player").replaceChildren(seats[flipped ? "b" : "w"].card);
+}
+
+function renderSheet() {
+  $("sheet").replaceChildren(...match.sheet.map(([white, black]) => {
+    const li = el("li");
+    li.append(el("span", white), el("span", black || ""));
+    return li;
+  }));
+  $("sheet").scrollTop = $("sheet").scrollHeight;
+}
+
+function renderButtons() {
+  const over = match.over, side = mySide(), playing = !over && (!room || !!side);
+  const host = room && room.hostId === room.id;
+  $("draw").hidden = $("resign").hidden = !playing;
+  const offeredToMe = side && match.offer === other(side);
+  $("draw").textContent = !room ? "Hòa" : offeredToMe ? "Đồng ý hòa" : match.offer ? "Đã xin hòa" : "Xin hòa";
+  $("draw").disabled = !!room && match.offer === side;
+  $("draw").classList.toggle("primary", !!offeredToMe);
+  $("again").hidden = !over || (!!room && !host);
+  $("again").disabled = !!room && room.members.size < 2;
+  $("leave").textContent = room ? "Rời phòng" : "Thoát";
+  const watching = room
+    ? [...room.members].filter(([id]) => id !== seats.w.id && id !== seats.b.id).map(([, name]) => name) : [];
+  $("watching").textContent = [
+    over && room && !host ? `Đang chờ ${room.members.get(room.hostId)} mở ván mới…` : "",
+    watching.length ? `Đang xem: ${watching.join(", ")}` : "",
+  ].filter(Boolean).join(" · ");
+}
+
+function render() {
+  renderBoard();
+  renderCards();
+  renderButtons();
+  renderScore();
+  $("status").textContent = statusText();
+  const shown = match.result?.winner || match.turn;
+  $("status").className = match.result && !match.result.winner ? "" : `c${seats[shown].color}`;
+}
+
+// ---------- The game ----------
+
+function startGame(players) {
+  match = new ChessMatch();
+  seats = players;
+  selected = null;
+  sending = false;
+  closePromotion();
+  for (const [side, player] of Object.entries(seats)) {
+    player.card = el("section");
+    player.taken = el("div", null, "taken");
+    const title = el("h2");
+    title.append(el("span", room && player.you ? `${player.name} (bạn)` : player.name, "name"));
+    if (room) social.makeReactive(player.card, title, player);
+    title.append(el("small", SIDE_NAMES[side]));
+    player.card.append(title, player.taken);
+  }
+  flipped = !!room && !!seats.b.you; // your own pieces are at the bottom
+  arrange();
+  $("chat").hidden = !room;
+  social.closeReactions();
+  // Spectators have no card, so they send emotions from the chat box
+  $("react-toggle").hidden = !!mySide();
+  $("error").textContent = "";
+  renderSheet();
+  render();
+  show("play");
+  social.scrollChat();
+  if (room && seats.w.you) sfx("turn");
+}
+
+function afterMove() {
+  selected = null;
+  closePromotion();
+  renderSheet();
+  render();
+  if (match.over) return finish();
+  sfx(match.check ? "check" : match.last.captured ? "capture" : "move");
+  if (room && seats[match.turn].you) sfx("turn");
+}
+
+// The game has just ended
+function finish() {
+  const { result } = match;
+  tally().add(result, { w: seats.w.key, b: seats.b.key });
+  selected = null;
+  closePromotion();
+  render();
+  if (replaying) return;
+  const side = mySide();
+  play(result.winner && side && result.winner !== side ? "wrong" : "correct");
+  if (result.winner) {
+    floatUp(seats[result.winner].card, "laugh");
+    floatUp(seats[other(result.winner)].card, "cry");
+  }
+}
+
+// Two players sharing this machine
+function startLocal() {
+  const names = ["white-name", "black-name"].map((id, i) => $(id).value.trim() || `Người chơi ${i + 1}`);
+  if (JSON.stringify(names) !== localNames) { // other people: a new score
+    localNames = JSON.stringify(names);
+    localTally = new Tally();
+    localSeats = null;
+  }
+  localSeats = seatPlayers([0, 1], localSeats);
+  const player = (i) => ({ id: i, key: i, name: names[i], color: i });
+  startGame({ w: player(localSeats.w), b: player(localSeats.b) });
+}
+
+// ---------- Networked rooms ----------
+
+async function enterRoom(code = $("code").value.trim().toUpperCase()) {
+  $("room-error").textContent = "";
+  const name = $("my-name").value.trim();
+  if (!name) {
+    $("room-error").textContent = "Hãy nhập tên của bạn trước khi vào phòng.";
+    $("my-name").focus();
+    return rooms.redraw(); // so a clicked room button works again
+  }
+  $("start").disabled = true;
+  try {
+    openRoom(await Room.enter(code, name, "chess"));
+  } catch (err) {
+    $("room-error").textContent = [404, 410].includes(err.status) ? "Không có phòng này, hãy kiểm tra lại mã."
+      : err.status === 409 ? "Phòng đã đủ 8 người."
+      : err.status === 422 ? "Mã này là phòng đố chữ." : "Không vào được phòng, hãy thử lại.";
+    rooms.redraw();
+  }
+  $("start").disabled = false;
+}
+
+function openRoom(newRoom) {
+  room = newRoom;
+  room.tally = new Tally();
+  room.seats = null; // { w: id, b: id } of the last game
+  match = seats = null;
+  showLobby();
+  room.listen({
+    onEvent: (event, live) => {
+      replaying = !live;
+      try {
+        applyEvent(event);
+      } finally {
+        replaying = false;
+      }
+    },
+    onOffline: (offline) => { $("offline").hidden = !offline; },
+    onClosed: (status) => {
+      closeRoom();
+      $("room-error").textContent = status === 410 ? "Chủ phòng đã rời nên phòng đã đóng." : "Bạn đã bị ngắt khỏi phòng.";
+      $("room-error").scrollIntoView({ block: "center" });
+    },
+  });
+}
+
+function closeRoom() {
+  room.close();
+  room = null;
+  match = seats = null;
+  $("offline").hidden = true;
+  social.reset();
+  $("code").value = "";
+  show("setup");
+}
+
+// The host leaving closes the room for everyone, so ask first
+const closesRoomForOthers = () => room.hostId === room.id && room.members.size > 1;
+const HOST_WARNING = "Bạn là chủ phòng, rời đi sẽ đóng phòng của mọi người. Rời phòng?";
+
+function leaveRoom() {
+  room.send({ type: "leave" }).catch(() => {}); // if it cannot be sent, the server removes us later
+  closeRoom();
+}
+
+function showLobby() {
+  $("room-code").textContent = room.code;
+  const local = ["localhost", "127.0.0.1"].includes(location.hostname);
+  const links = local ? room.links : [location.origin];
+  $("invite").replaceChildren(el("p", links.length
+    ? "Gửi link này cho bạn bè cùng mạng:"
+    : "Máy khác chưa vào được. Hãy tắt game rồi chạy play-lan.bat thay cho play.bat."));
+  for (const link of links) {
+    const a = el("a", `${link}/chess.html?room=${room.code}`);
+    a.href = a.textContent;
+    const p = el("p");
+    p.append(a);
+    $("invite").append(p);
+  }
+  renderLobby();
+  show("lobby");
+}
+
+function renderLobby() {
+  const isHost = room.hostId === room.id;
+  // the two who have been here longest play, the others watch
+  $("members").replaceChildren(...[...room.members].map(([id, name], i) =>
+    el("li", name + (id === room.id ? " (bạn)" : "") + (id === room.hostId ? " – chủ phòng" : "")
+      + (i < 2 ? "" : " · xem"), `c${room.colors.get(id)}`)));
+  $("room-start").hidden = !isHost;
+  $("room-start").disabled = room.members.size < 2;
+  $("lobby-status").textContent = room.members.size < 2 ? "Đang chờ người chơi thứ hai…"
+    : isHost ? "Màu quân được chia ngẫu nhiên." : `Đang chờ ${room.members.get(room.hostId)} bắt đầu…`;
+}
+
+// Every machine runs the same event sequence, so an event that is not allowed is ignored everywhere.
+function applyEvent(event) {
+  const playing = !!match && !match.over;
+  const side = seats && ["w", "b"].find((s) => seats[s].id === event.id);
+  if (event.type === "join") {
+    room.members.set(event.id, event.name);
+    const taken = new Set(room.colors.values());
+    room.colors.set(event.id, [0, 1, 2, 3, 4, 5, 6, 7].find((color) => !taken.has(color)));
+  } else if (event.type === "react") {
+    if (!replaying) social.showReaction(event);
+  } else if (event.type === "chat") {
+    social.addChat(event);
+  } else if (event.type === "leave") {
+    room.members.delete(event.id);
+    room.colors.delete(event.id);
+    if (playing && side && match.resign(side, "left")) finish();
+  } else if (event.type === "start") {
+    if (playing || event.id !== room.hostId || room.members.size < 2) return;
+    const two = [...room.members.keys()].slice(0, 2);
+    const order = (event.order || []).filter((id) => two.includes(id));
+    room.seats = seatPlayers(order.length === 2 ? order : two, room.seats);
+    const player = (id) => ({ id, key: id, name: room.members.get(id), you: id === room.id, color: room.colors.get(id) });
+    startGame({ w: player(room.seats.w), b: player(room.seats.b) });
+  } else if (playing && side && event.type === "move") {
+    if (side === match.turn && match.move(event.from, event.to, event.promotion)) {
+      if (seats[side].you) sending = false;
+      afterMove();
+    }
+  } else if (playing && side && event.type === "giveup") {
+    if (match.resign(side)) finish();
+  } else if (playing && side && event.type === "draw") {
+    if (match.offerDraw(side)) match.over ? finish() : render();
+  }
+  if (!$("lobby").hidden) renderLobby();
+  else if (match && !$("play").hidden) renderButtons(); // who is watching may have changed
+}
+
+// ---------- Startup ----------
+
+initTools();
+buildBoard();
+
+function updateMode() {
+  $("friend-options").hidden = mode() !== "friends";
+  $("online-options").hidden = mode() !== "online";
+}
+for (const radio of document.querySelectorAll("input[name=mode]")) {
+  radio.onchange = () => { updateMode(); rooms.refresh(); };
+}
+$("my-name").oninput = () => { $("room-error").textContent = ""; };
+$("setup").onsubmit = (e) => {
+  e.preventDefault();
+  if (mode() === "online") enterRoom();
+  else startLocal();
+};
+$("room-start").onclick = () => room.send({ type: "start" }).catch(() => {});
+$("room-leave").onclick = () => { if (!closesRoomForOthers() || confirm(HOST_WARNING)) leaveRoom(); };
+addEventListener("pagehide", () => room?.away());
+
+$("flip").onclick = () => { flipped = !flipped; arrange(); renderCards(); };
+$("resign").onclick = () => {
+  const side = mySide() || match.turn;
+  if (!confirm(room ? "Chịu thua ván này?" : `${nameOf(side)} (${SIDE_NAMES[side]}) chịu thua?`)) return;
+  if (room) return send({ type: "giveup" });
+  if (match.resign(side)) finish();
+};
+$("draw").onclick = () => {
+  if (room) return send({ type: "draw" });
+  if (!confirm("Hai bên cùng đồng ý hòa?")) return;
+  match.agreeDraw();
+  finish();
+};
+$("again").onclick = () => (room ? send({ type: "start" }) : startLocal());
+$("leave").onclick = () => {
+  if (room) {
+    const warning = closesRoomForOthers() ? HOST_WARNING
+      : mySide() && !match.over ? "Rời phòng? Bạn sẽ bị tính thua." : null;
+    if (!warning || confirm(warning)) leaveRoom();
+    return;
+  }
+  if (match.over || !match.moves.length || confirm("Bỏ ván đang chơi?")) show("setup");
+};
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !match) return;
+  selected = null;
+  closePromotion();
+  renderBoard();
+});
+
+const invited = new URLSearchParams(location.search).get("room");
+if (invited) {
+  $("code").value = invited.slice(0, 4);
+  document.querySelector("input[value=online]").checked = true;
+}
+updateMode();
+const saved = Room.resume("chess");
+if (saved) openRoom(saved);
+else show("setup");

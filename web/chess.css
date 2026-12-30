@@ -1,0 +1,56 @@
+/* Only the chess page. Loaded after style.css, which gives the pixel frames, buttons and chat. */
+main:has(#play:not([hidden])) { max-width: 1040px; }
+main:has(#play:not([hidden])) h1 { font-size: 40px; margin-bottom: 24px; }
+#play { grid-template: "board side" auto "board chat" 1fr / minmax(0, 600px) minmax(0, 340px); justify-content: center; gap: 24px 36px; }
+#board { padding: 20px 20px 24px; }
+#status { margin: 0 0 14px; min-height: 1.3em; text-align: center; font-size: 30px; line-height: 1.15; color: var(--player, var(--ink)); overflow-wrap: anywhere; }
+#score { margin-bottom: 6px; font-size: 22px; }
+#board .note { text-align: center; margin: 10px 0 0; }
+#board > .row { gap: 14px; margin-top: 16px; justify-content: center; }
+#board > .row button { padding: 6px 14px; font-size: 22px; }
+#resign { background: #c62f2a; color: #fff; --top: #f0736a; --bottom: #8e1d1a; }
+
+#squares { position: relative; display: grid; grid-template: repeat(8, minmax(0, 1fr)) / repeat(8, minmax(0, 1fr)); width: min(100%, max(320px, 100vh - 330px)); aspect-ratio: 1; margin: 0 auto; box-shadow: 0 0 0 4px var(--edge); }
+/* The squares are buttons without the pixel frame of the other buttons */
+.square { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0; box-shadow: none; line-height: 0; }
+.square.light { background: #e8f0ff; }
+.square.dark { background: #7d98d6; }
+.square:hover:not(:disabled) { filter: brightness(1.08); }
+.square:active:not(:disabled) { translate: none; }
+.square:focus-visible { outline: 4px solid var(--mark); outline-offset: -4px; }
+.square.last { background-image: linear-gradient(rgb(255 201 120 / .5), rgb(255 201 120 / .5)); }
+.square.selected { background: #ffc978; }
+.square.check { background: #e5483b; }
+.square .piece { width: 92%; height: 92%; pointer-events: none; }
+.square.target::after { content: ""; position: absolute; width: 26%; height: 26%; background: rgb(28 47 94 / .5); }
+.square.capture::after { content: ""; position: absolute; inset: 0; border: 5px solid #c62f2a; }
+.square[data-file]:not([data-file=""])::before, .square[data-rank]:not([data-rank=""])::before { position: absolute; line-height: 1; font-size: 16px; color: #16234d; }
+.square[data-file]:not([data-file=""])::before { content: attr(data-file); right: 2px; bottom: 1px; }
+.square[data-rank]:not([data-rank=""])::before { content: attr(data-rank); left: 2px; top: 1px; }
+/* the bottom-left square has both */
+.square[data-rank]:not([data-rank=""])[data-file]:not([data-file=""])::before { content: attr(data-rank); right: auto; bottom: auto; }
+
+#promotion { position: absolute; z-index: 2; inset: 0; display: flex; justify-content: center; align-items: center; gap: 18px; background: rgb(12 17 46 / .6); }
+#promotion button { width: 20%; aspect-ratio: 1; padding: 6px; }
+#promotion .piece { width: 100%; height: 100%; }
+
+#side { grid-area: side; display: grid; gap: 20px; }
+.player h2 small { margin-left: auto; font-size: 22px; color: var(--muted); }
+.player .react-open { margin-left: 0; }
+.player.winner { outline: 4px solid var(--player); outline-offset: 8px; }
+.player > .react-pop { right: 8px; }
+.taken { display: flex; flex-wrap: wrap; align-items: center; min-height: 26px; margin-top: 6px; }
+.taken .piece { width: 24px; height: 24px; margin-right: -4px; }
+.taken b { margin-left: 10px; font-weight: 400; }
+#sheet { margin: 0; padding: 8px 12px 8px 3.2em; height: 118px; overflow-y: auto; background: var(--panel); box-shadow: 0 0 0 4px var(--edge); font-size: 22px; scrollbar-width: thin; scrollbar-color: var(--btn-hi) transparent; }
+#sheet li span { display: inline-block; min-width: 5.5em; }
+#chat { align-self: start; }
+#chat-log, #play:has(#score:not([hidden])) #chat-log { height: clamp(100px, 100vh - 640px, 360px); }
+
+@media (max-width: 900px) {
+  #play { grid-template: "board" "side" "chat" / minmax(0, 1fr); }
+  #squares { width: 100%; }
+}
+@media (max-width: 700px) {
+  #board { padding: 18px 10px 20px; }
+}

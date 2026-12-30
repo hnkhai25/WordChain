@@ -144,10 +144,11 @@ class Handler(SimpleHTTPRequestHandler):
                 raise RoomError(400)
             return {}
         if parts == ["api", "rooms"]:
-            return dict(rooms.create(data.get("name")), links=self.server.links)
+            return dict(rooms.create(data.get("name"), data.get("game", "words")), links=self.server.links)
         if len(parts) == 4 and parts[:2] == ["api", "rooms"]:
             if parts[3] == "join":
-                return dict(rooms.join(parts[2], data.get("name")), links=self.server.links)
+                return dict(rooms.join(parts[2], data.get("name"), data.get("game", "words")),
+                            links=self.server.links)
             if parts[3] == "act":
                 rooms.act(parts[2], data.get("token"), data)
                 return {}

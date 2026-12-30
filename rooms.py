@@ -1,11 +1,12 @@
 """Networked game rooms.
 
-The server only keeps an ordered list of events (join, leave, start, word, give up, chat, reaction)
-and enough information to list the open rooms.
-Each browser replays that list with logic.js, so everyone always sees the same game.
+The server only keeps an ordered list of events (join, leave, start, word or chess move, give up,
+draw offer, chat, reaction) and enough information to list the open rooms.
+Each browser replays that list with logic.js or chess-logic.js, so everyone always sees the same game.
 """
 import json
 import random
+import re
 import secrets
 import threading
 import time
@@ -13,13 +14,16 @@ import unicodedata
 
 MAX_MEMBERS = 8
 MAX_ROOMS = 50
+GAMES = ("words", "chess")  # a room is for one of them
+SQUARE = re.compile("[a-h][1-8]")
+PROMOTIONS = ("q", "r", "b", "n")
 MEMBER_TIMEOUT = 75  # seconds; a background tab may poll only once a minute
 ROOM_TIMEOUT = 600
 AWAY_GRACE = 5  # seconds to come back after the page is closed (enough for a reload), then the player loses
 CODE_CHARS = "ABCDEGHKLMNPQRSTUVXY"
 CHAT_LENGTH = 200
 CHAT_GAP = 0.5  # seconds between two messages from one person
-MAX_CHAT = 500  # per room, so the event list cannot grow forever
+MAX_CHAT = 5000  # per room, so the event list cannot grow forever
 EMOTIONS = ("clap", "laugh", "angry", "cry", "wow", "love")
 THROWS = ("tomato", "egg", "snowball", "flower", "shoe")  # must be thrown at another player
 MAX_REACTIONS = 1000
@@ -61,8 +65,10 @@ class Rooms:
         self.lock = threading.Lock()
         self.rooms = {}
 
-    def create(self, name):
+    def create(self, name, game="words"):
         name = clean_name(name)  # before the room exists, so a refused request leaves nothing behind
+        if game not in GAMES:
+            raise RoomError(400)
         with self.lock:
             now = self.clock()
             self.rooms = {c: r for c, r in self.rooms.items() if now - r["seen"] < ROOM_TIMEOUT}
@@ -71,13 +77,16 @@ class Rooms:
             code = None
             while code is None or code in self.rooms:
                 code = "".join(secrets.choice(CODE_CHARS) for _ in range(4))
-            self.rooms[code] = {"events": [], "members": {}, "next_id": 1, "seen": now, "playing": False}
+            self.rooms[code] = {"events": [], "members": {}, "next_id": 1, "seen": now, "playing": False,
+                                "game": game}
             return self._add(code, name)
 
-    def join(self, code, name):
+    def join(self, code, name, game="words"):
         name = clean_name(name)
         with self.lock:
             room = self._room(code)
+            if room.get("game", "words") != game:
+                raise RoomError(422)
             self._drop_silent(room)
             room = self._room(code)  # the host was just removed, so the room is closed
             if len(room["members"]) >= MAX_MEMBERS:
@@ -105,7 +114,8 @@ class Rooms:
                 self._drop_silent(room)
                 members = list(room["members"].values())
                 if members:
-                    result.append({"code": code, "host": members[0]["name"], "players": len(members),
+                    result.append({"code": code, "game": room.get("game", "words"),
+                                   "host": members[0]["name"], "players": len(members),
                                    "full": len(members) >= MAX_MEMBERS,
                                    "playing": room["playing"] and len(members) > 1})
             return result
@@ -134,13 +144,27 @@ class Rooms:
                 return
             if kind == "leave" and is_host:
                 return self._close(room)
+            chess = room.get("game") == "chess"
+            if kind in (("word",) if chess else ("move", "draw")):  # belongs to the other game
+                raise RoomError(400)
             event = {"type": kind, "id": player}
-            if kind == "word":
+            if kind == "move":
+                # only the shape is checked here, the browsers check that the move is legal
+                for key in ("from", "to"):
+                    square = action.get(key)
+                    if not isinstance(square, str) or not SQUARE.fullmatch(square):
+                        raise RoomError(400)
+                    event[key] = square
+                if action.get("promotion") in PROMOTIONS:
+                    event["promotion"] = action["promotion"]
+            elif kind == "word":
                 event["word"] = clean_word(action.get("word"))
                 if not event["word"]:
                     raise RoomError(400)
             elif kind == "start":
-                if "word" in action:  # word chain: the opening word
+                if chess:
+                    pass  # nothing to choose, the order below only picks the colors
+                elif "word" in action:  # word chain: the opening word
                     event["word"] = clean_word(action["word"])
                     if not event["word"]:
                         raise RoomError(400)
@@ -178,7 +202,7 @@ class Rooms:
                 event["what"] = what
             elif kind == "leave":
                 del room["members"][token]
-            elif kind != "giveup":
+            elif kind not in ("giveup", "draw"):
                 raise RoomError(400)
             room["events"].append(event)
 

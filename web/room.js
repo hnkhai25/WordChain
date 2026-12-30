@@ -1,7 +1,8 @@
 // Connection to a room on the server (rooms.py): sends actions and receives events in order.
 
 const POLL_MS = 1000;
-const STORAGE_KEY = "room"; // per tab, so a reload stays in the room
+// Kept per tab, so a reload stays in the room. One key per game, the two pages may share a tab.
+const storageKey = (game) => (game === "words" ? "room" : `room-${game}`);
 
 async function post(path, body) {
   const res = await fetch(path, {
@@ -15,23 +16,23 @@ async function post(path, body) {
 }
 
 export class Room {
-  constructor({ code, token, id, links }) {
-    Object.assign(this, { code, token, id, links });
+  constructor({ code, token, id, links }, game = "words") {
+    Object.assign(this, { code, token, id, links, game });
     this.members = new Map(); // id -> name, in join order
     this.colors = new Map(); // id -> color index
     this.seen = 0; // number of events handled
   }
 
   // An empty room code creates a new room.
-  static async enter(code, name) {
-    const info = await post(code ? `api/rooms/${encodeURIComponent(code)}/join` : "api/rooms", { name });
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(info));
-    return new Room(info);
+  static async enter(code, name, game = "words") {
+    const info = await post(code ? `api/rooms/${encodeURIComponent(code)}/join` : "api/rooms", { name, game });
+    sessionStorage.setItem(storageKey(game), JSON.stringify(info));
+    return new Room(info, game);
   }
 
-  static resume() {
-    const info = sessionStorage.getItem(STORAGE_KEY);
-    return info ? new Room(JSON.parse(info)) : null;
+  static resume(game = "words") {
+    const info = sessionStorage.getItem(storageKey(game));
+    return info ? new Room(JSON.parse(info), game) : null;
   }
 
   // Whoever has been in the room longest is the host.
@@ -51,7 +52,7 @@ export class Room {
   close() {
     this.closed = true;
     clearTimeout(this.timer);
-    sessionStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(storageKey(this.game));
   }
 
   async send(action) {

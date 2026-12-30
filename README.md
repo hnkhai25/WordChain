@@ -24,7 +24,7 @@ Both use the same dictionary and work in every mode below.
 
 - **Against the computer:** the computer knows up to 6 words on Easy, 15 on Medium, and the whole dictionary on Hard.
 - **Friends on one computer:** 2 to 8 players take turns at the same keyboard. A game ends only when all but one have given up; the last player left wins.
-- **Friends on different devices:** 2 to 8 players join a room and share one game, each on their own screen, with a chat box under the board where you can reply to a particular message. When everyone is stuck, the host can open a new round with another word or letter pair: everyone plays again, the turn passes to the next player, and when the game ends a table shows how many words each player got in each round. Click your own card to send a reaction, or another player's card to throw a tomato (or an egg, a snowball, a flower, a shoe) at them.
+- **Friends on different devices:** 2 to 8 players join a room and share one game, each on their own screen, with a chat box under the board that keeps the latest 40 messages and lets you reply to a particular one. When everyone is stuck, the host can open a new round with another word or letter pair: everyone plays again, the turn passes to the next player, and when the game ends a table shows how many words each player got in each round. Click your own card to send a reaction, or another player's card to throw a tomato (or an egg, a snowball, a flower, a shoe) at them.
 
 You can type the two letters yourself or let the game suggest a pair. Suggestions come from the group you pick, based on how many dictionary words the pair has: easy (200 or more), medium (100–199) or hard (under 100). Only pairs with at least 5 common words are suggested. The group of the current pair is shown during the game. At the end, the game lists the dictionary words nobody used. When you play several games in a row, it also keeps score: one point for each game won. When the host opens a new round in the middle of a game, the player who gave the last word gets a point, but only if someone had given up in that round. The score starts again when the players or the computer's level change, when you reload a local game, or when you leave a room.
 
@@ -48,6 +48,15 @@ The buttons in the top right corner switch between the night scene (dark mode, t
 Words accepted in steps 2 and 3 are saved to `web/custom-words.txt`. By default only the computer running the server can save them. To undo one, delete its line and reload the page.
 
 Only step 2 needs an internet connection, and it sends the word being checked to Wikipedia. The game still works offline without it.
+
+## Chess (Cờ vua)
+
+The same folder and server also have chess for two people, opened with the "Cờ vua" link on the first screen (or `chess.html`). There is no computer opponent and no clock.
+
+- **On one computer:** the two players take turns with the mouse. "Xoay bàn" turns the board around.
+- **On different devices:** create or join a room as described below. The two who have been in the room longest play, with colors drawn at random; everyone else watches. Chat, reactions and throwing work as in the word game. When a game ends the host can start the next one, with colors swapped. A player who leaves or closes the page during a game loses it.
+
+All the usual rules apply, including castling, en passant and choosing the piece a pawn is promoted to. You can resign, or offer a draw that the other side accepts or turns down by moving. Stalemate, too little material, a position repeated three times and 50 moves without a capture or pawn move end the game as a draw automatically. The score counts one point for a win and half a point each for a draw.
 
 ## Playing on different devices
 
@@ -83,8 +92,13 @@ This copies the game to `~/wordchain` on the server and starts it if it is not r
 | `server.py` | Local web server; also saves accepted words |
 | `rooms.py` | Rooms for games across devices |
 | `server.sh`, `deploy.bat` | Run the game on a Linux server |
-| `web/logic.js` | Game rules |
-| `web/app.js` | User interface |
+| `web/logic.js` | Word game rules |
+| `web/app.js` | Word game user interface |
+| `web/chess.html`, `web/chess-app.js`, `web/chess.css` | Chess page |
+| `web/chess-logic.js` | Chess players, results and score on top of the move rules |
+| `web/chess-pieces.js` | Pixel-art chess pieces, drawn in code |
+| `web/vendor/chess.js` | Move rules: [chess.js](https://github.com/jhlywa/chess.js) 1.4.0 by Jeff Hlywa, BSD 2-Clause (`chess.js.LICENSE`) |
+| `web/social.js`, `web/ui.js` | Chat, reactions, room list and corner buttons shared by both games |
 | `web/room.js` | Browser side of the rooms |
 | `web/sound.js` | Sound effects for your turn, right and wrong answers |
 | `web/scene.js` | Pixel-art winter landscape behind the game, drawn in code |

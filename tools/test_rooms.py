@@ -136,7 +136,7 @@ class RoomsTest(unittest.TestCase):
         def act(who, **action):
             self.rooms.act(self.code, who["token"], action)
 
-        entry = {"code": self.code, "host": "An", "players": 2, "full": False, "playing": False}
+        entry = {"code": self.code, "game": "words", "host": "An", "players": 2, "full": False, "playing": False}
         self.assertEqual(self.rooms.listing(), [entry])
         act(self.b, type="start", letters="ch")  # not the host
         self.assertFalse(self.rooms.listing()[0]["playing"])
@@ -167,6 +167,31 @@ class RoomsTest(unittest.TestCase):
         self.assertEqual(self.events(self.a)[-1], {"type": "leave", "id": 2})
         self.assertEqual(self.status(self.events, self.b), 403)
 
+
+    def test_chess_room(self):
+        a = self.rooms.create("An", "chess")
+        code = a["code"]
+        self.assertEqual(self.status(self.rooms.join, code, "Bình"), 422)  # from the word game
+        b = self.rooms.join(code, "Bình", "chess")
+        self.assertEqual(self.rooms.listing()[0]["game"], "chess")
+        self.rooms.act(code, a["token"], {"type": "start"})
+        self.rooms.act(code, a["token"], {"type": "move", "from": "e2", "to": "e4", "promotion": "k"})
+        self.rooms.act(code, b["token"], {"type": "draw"})
+        self.rooms.act(code, b["token"], {"type": "giveup"})
+        start, move, draw, giveup = self.rooms.events(code, a["token"], 2)
+        self.assertEqual(sorted(start.pop("order")), [1, 2])
+        self.assertEqual(start, {"type": "start", "id": 1})
+        self.assertEqual(move, {"type": "move", "id": 1, "from": "e2", "to": "e4"})
+        self.assertEqual((draw["type"], giveup["type"]), ("draw", "giveup"))
+        for bad in ({"type": "move"}, {"type": "move", "from": "e2", "to": "e9"},
+                    {"type": "move", "from": 5, "to": "e4"}, {"type": "word", "word": "con cá"}):
+            self.assertEqual(self.status(self.rooms.act, code, a["token"], bad), 400)
+
+    def test_rooms_of_one_game(self):
+        self.assertEqual(self.status(self.rooms.create, "An", "go"), 400)
+        self.assertEqual(self.status(self.rooms.join, self.code, "x", "chess"), 422)
+        for action in ({"type": "move", "from": "e2", "to": "e4"}, {"type": "draw"}):
+            self.assertEqual(self.status(self.rooms.act, self.code, self.a["token"], action), 400)
 
 if __name__ == "__main__":
     unittest.main()
