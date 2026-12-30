@@ -43,3 +43,52 @@ export function play(name) {
   const [, at, length] = notes[notes.length - 1];
   freeAt = start + at + length;
 }
+
+// Something landing on a card. Each part: [wave ("noise" or an oscillator type), from Hz, to Hz,
+// start (s), duration (s), volume]. For noise the pitch is the cutoff of a low-pass filter.
+const HITS = {
+  tomato: [["noise", 1500, 200, 0, 0.24, 0.6], ["sine", 190, 60, 0, 0.16, 0.45]],
+  egg: [["noise", 7000, 4000, 0, 0.04, 0.45], ["noise", 2000, 300, 0.06, 0.2, 0.5]],
+  snowball: [["noise", 1400, 200, 0, 0.32, 1]],
+  shoe: [["sine", 150, 40, 0, 0.24, 0.8], ["noise", 800, 200, 0, 0.09, 0.5]],
+  flower: [["sine", 1047, 1047, 0, 0.3, 0.16], ["sine", 1319, 1319, 0.1, 0.3, 0.16],
+    ["sine", 1568, 1568, 0.2, 0.3, 0.16], ["sine", 2093, 2093, 0.3, 0.7, 0.14]],
+};
+let noise; // one second of white noise, made once
+
+function noiseBuffer() {
+  if (!noise) {
+    noise = context.createBuffer(1, context.sampleRate, context.sampleRate);
+    const samples = noise.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+  }
+  return noise;
+}
+
+// Played at once, not queued like play(): it has to match the moment of impact.
+export function playHit(kind) {
+  if (muted || context?.state !== "running") return;
+  for (const [wave, from, to, at, length, volume] of HITS[kind]) {
+    const start = context.currentTime + at;
+    let source, output, pitch;
+    if (wave === "noise") {
+      source = context.createBufferSource();
+      source.buffer = noiseBuffer();
+      output = context.createBiquadFilter(); // low-pass by default
+      source.connect(output);
+      pitch = output.frequency;
+    } else {
+      source = output = context.createOscillator();
+      source.type = wave;
+      pitch = source.frequency;
+    }
+    pitch.setValueAtTime(from, start);
+    pitch.exponentialRampToValueAtTime(to, start + length);
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(volume, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + length);
+    output.connect(gain).connect(context.destination);
+    source.start(start);
+    source.stop(start + length);
+  }
+}

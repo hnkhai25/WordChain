@@ -1,4 +1,5 @@
 // Emotions and throwing things at opponents. The server only passes the kind name, the drawing is here.
+import { playHit } from "./sound.js";
 
 export const EMOTIONS = {
   clap: "Vỗ tay", laugh: "Cười", angry: "Tức giận",
@@ -99,17 +100,27 @@ function burst(x, y, colors) {
   }
 }
 
-// Pixel splat on the card that was hit, fading away
-function splat(card, [main, second = main]) {
+// A pixel mark left on the card that was hit, fading away. draw() paints it with add(x, y, width, height, color).
+function mark(card, draw) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 64 64");
   svg.setAttribute("class", "splat");
   svg.setAttribute("aria-hidden", "true");
-  const add = (x, y, width, height = width, color = main) => {
+  const add = (x, y, width, height, color) => {
     const rect = document.createElementNS(svg.namespaceURI, "rect");
     for (const [name, value] of Object.entries({ x, y, width, height, fill: color })) rect.setAttribute(name, value);
     svg.append(rect);
   };
+  draw(add);
+  card.append(svg);
+  svg.animate([
+    { scale: 0.3, opacity: 1 }, { scale: 1.15, opacity: 1, offset: 0.06 }, { scale: 1, opacity: 1, offset: 0.12 },
+    { scale: 1, opacity: 0.95, offset: 0.75 }, { scale: 1, opacity: 0 },
+  ], { duration: 4000 }).onfinish = () => svg.remove();
+}
+
+const splat = (card, [main, second = main]) => mark(card, (paint) => {
+  const add = (x, y, width, height = width, color = main) => paint(x, y, width, height, color);
   add(16, 16, 32);
   add(12, 24, 40, 16);
   add(24, 12, 16, 40);
@@ -123,27 +134,83 @@ function splat(card, [main, second = main]) {
   add(24, 24, 8, 8, second);
   add(36, 32, 8, 8, second);
   for (let x = 20; x <= 40; x += 10) add(x, 44, 4, 8 + Math.random() * 12); // drips
-  card.append(svg);
-  svg.animate([
-    { scale: 0.3, opacity: 1 }, { scale: 1.15, opacity: 1, offset: 0.06 }, { scale: 1, opacity: 1, offset: 0.12 },
-    { scale: 1, opacity: 0.95, offset: 0.75 }, { scale: 1, opacity: 0 },
-  ], { duration: 4000 }).onfinish = () => svg.remove();
+});
+
+// A broken egg is not the color of its shell: a spreading white with the yellow yolk on top
+const WHITE = "#fdfbf0";
+const YOLK = "#ffc21a";
+const brokenEgg = (card) => mark(card, (add) => {
+  const paint = (color, rects) => rects.forEach(([x, y, width, height]) => add(x, y, width, height, color));
+  paint(WHITE, [[16, 12, 30, 40], [8, 20, 48, 24], [12, 16, 40, 32], [4, 30, 6, 10], [54, 24, 6, 12],
+    [20, 8, 14, 6], [34, 50, 14, 6], [2, 14, 4, 4], [56, 46, 4, 4], [50, 8, 6, 6], [10, 50, 4, 4]]);
+  paint("#d9e2f1", [[12, 44, 8, 4], [20, 48, 14, 4], [44, 44, 8, 4], [52, 36, 4, 8]]); // shaded rim
+  paint("#f08c00", [[24, 18, 16, 28], [18, 24, 28, 16], [20, 20, 24, 24]]); // edge of the yolk
+  paint(YOLK, [[24, 20, 16, 24], [20, 24, 24, 16], [22, 22, 20, 20]]);
+  paint("#fff3b0", [[24, 24, 8, 4], [24, 28, 4, 4]]); // shine
+  paint(WHITE, [[16, 48, 4, 12], [46, 48, 4, 8 + Math.random() * 8]]); // drips
+  paint(YOLK, [[30, 44, 4, 8 + Math.random() * 8]]);
+});
+
+// The two halves of the shell, cut along a zigzag, tumble apart
+const CRACK = "20% 60%, 35% 44%, 50% 60%, 65% 44%, 80% 60%";
+function shell(emoji, x, y) {
+  const halves = [
+    [`0 0, 100% 0, 100% 48%, ${CRACK.split(", ").reverse().join(", ")}, 0 48%`, -1],
+    [`0 48%, ${CRACK}, 100% 48%, 100% 100%, 0 100%`, 1],
+  ];
+  for (const [outline, side] of halves) {
+    const half = sprite(emoji, "flying big");
+    half.style.clipPath = `polygon(${outline})`;
+    run(half, [
+      { transform: at(x, y), opacity: 1 },
+      { transform: at(x + side * 75, y - 45, `rotate(${side * 70}deg)`), opacity: 1, offset: 0.4 },
+      { transform: at(x + side * 105, y + 70, `rotate(${side * 150}deg)`), opacity: 0 },
+    ], { duration: 1200, easing: "ease-out" });
+  }
 }
 
 function impact(card, kind) {
   const [emoji, , fallback] = THROWS[kind];
   const colors = colorsOf(emoji, fallback);
   const { x, y } = middle(card);
-  splat(card, colors);
-  burst(x, y, colors);
-  // The object itself shows big at the point of impact, then fades
-  run(sprite(emoji, "flying big"), [
-    { transform: at(x, y, "scale(1.8)"), opacity: 1 },
-    { transform: at(x, y, "scale(1) rotate(20deg)"), opacity: 1, offset: 0.25 },
-    { transform: at(x, y + 30, "scale(0.9) rotate(35deg)"), opacity: 0 },
-  ], { duration: 1300 });
+  const egg = kind === "egg";
+  if (egg) {
+    brokenEgg(card);
+    burst(x, y, [WHITE, YOLK, WHITE, colors[0]]); // white, yolk and bits of shell
+    shell(emoji, x, y);
+  } else {
+    splat(card, colors);
+    burst(x, y, colors);
+    // The object itself shows big at the point of impact, then fades
+    run(sprite(emoji, "flying big"), [
+      { transform: at(x, y, "scale(1.8)"), opacity: 1 },
+      { transform: at(x, y, "scale(1) rotate(20deg)"), opacity: 1, offset: 0.25 },
+      { transform: at(x, y + 30, "scale(0.9) rotate(35deg)"), opacity: 0 },
+    ], { duration: 1300 });
+  }
   card.animate(["0", "-18px", "16px", "-12px", "9px", "-5px", "0"].map((dx) => ({ translate: dx })), { duration: 550 });
-  card.animate([{ backgroundColor: colors[0], offset: 0 }], { duration: 500 }); // the card flashes in the object's color
+  card.animate([{ backgroundColor: egg ? YOLK : colors[0], offset: 0 }], { duration: 500 }); // the card flashes
+}
+
+// A flower is a present, not an attack: it settles on the card and sways, a heart rises, the card glows
+function receive(card, kind) {
+  const [emoji, , fallback] = THROWS[kind];
+  const [color] = colorsOf(emoji, fallback);
+  const { x, y } = middle(card);
+  run(sprite(emoji, "flying big"), [
+    { transform: at(x, y, "scale(1)"), opacity: 1 },
+    { transform: at(x, y, "scale(1.3) rotate(-14deg)"), opacity: 1, offset: 0.2 },
+    { transform: at(x, y, "scale(1.2) rotate(10deg)"), opacity: 1, offset: 0.45 },
+    { transform: at(x, y, "scale(1.2) rotate(-6deg)"), opacity: 1, offset: 0.75 },
+    { transform: at(x, y, "scale(1)"), opacity: 0 },
+  ], { duration: 2600 });
+  run(sprite(emotionIcon("love")), [
+    { transform: at(x, y - 40, "scale(0.3)"), opacity: 0 },
+    { transform: at(x, y - 75, "scale(1)"), opacity: 1, offset: 0.35 },
+    { transform: at(x, y - 120, "scale(0.9)"), opacity: 0 },
+  ], { duration: 1900, delay: 250 });
+  const glow = (size) => ({ filter: `drop-shadow(0 0 ${size}px ${color})` });
+  card.animate([glow(0), { ...glow(24), offset: 0.3 }, { ...glow(18), offset: 0.65 }, glow(0)], { duration: 2400 });
 }
 
 // Flies in an arc from the thrower to the opponent's card
@@ -151,17 +218,21 @@ export function throwAt(from, card, kind) {
   const emoji = THROWS[kind][0];
   const start = middle(from);
   const end = middle(card);
+  const gift = kind === "flower"; // handed over slowly, swaying instead of spinning
   const height = 130 + Math.abs(end.x - start.x) * 0.15;
   const spin = end.x >= start.x ? 900 : -900;
   const path = Array.from({ length: 17 }, (_, i) => {
     const t = i / 16;
     const x = start.x + (end.x - start.x) * t;
     const y = start.y + (end.y - start.y) * t - 4 * height * t * (1 - t);
-    return { transform: at(x, y, `rotate(${spin * t}deg) scale(${1 + 0.8 * t * (1 - t) * 2})`) };
+    const turn = gift ? 15 * Math.sin(t * 3 * Math.PI) : spin * t;
+    return { transform: at(x, y, `rotate(${turn}deg) scale(${1 + 0.8 * t * (1 - t) * 2})`) };
   });
   const node = sprite(emoji, "flying big");
-  node.animate(path, { duration: 850 }).onfinish = () => {
+  node.animate(path, { duration: gift ? 1300 : 850 }).onfinish = () => {
     node.remove();
-    if (card.isConnected) impact(card, kind);
+    if (!card.isConnected) return;
+    playHit(kind);
+    (gift ? receive : impact)(card, kind);
   };
 }
