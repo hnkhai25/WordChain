@@ -6,11 +6,12 @@ main:has(#play:not([hidden])) h1 { font-size: 40px; margin-bottom: 24px; }
 #status { margin: 0 0 14px; min-height: 1.3em; text-align: center; font-size: 30px; line-height: 1.15; color: var(--player, var(--ink)); overflow-wrap: anywhere; }
 #score { margin-bottom: 6px; font-size: 22px; }
 #board .note { text-align: center; margin: 10px 0 0; }
+#watching:empty { display: none; }
 #board > .row { gap: 14px; margin-top: 16px; justify-content: center; }
 #board > .row button { padding: 6px 14px; font-size: 22px; }
 #resign { background: #c62f2a; color: #fff; --top: #f0736a; --bottom: #8e1d1a; }
 
-#squares { position: relative; display: grid; grid-template: repeat(8, minmax(0, 1fr)) / repeat(8, minmax(0, 1fr)); width: min(100%, max(320px, 100vh - 330px)); aspect-ratio: 1; margin: 0 auto; box-shadow: 0 0 0 4px var(--edge); }
+#squares { position: relative; display: grid; grid-template: repeat(8, minmax(0, 1fr)) / repeat(8, minmax(0, 1fr)); width: min(100%, max(320px, 100vh - 342px)); aspect-ratio: 1; margin: 0 auto; box-shadow: 0 0 0 4px var(--edge); }
 /* The squares are buttons without the pixel frame of the other buttons */
 .square { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0; box-shadow: none; line-height: 0; }
 .square.light { background: #e8f0ff; }
@@ -22,13 +23,12 @@ main:has(#play:not([hidden])) h1 { font-size: 40px; margin-bottom: 24px; }
 .square.selected { background: #ffc978; }
 .square.check { background: #e5483b; }
 .square .piece { width: 92%; height: 92%; pointer-events: none; }
-.square.target::after { content: ""; position: absolute; width: 26%; height: 26%; background: rgb(28 47 94 / .5); }
-.square.capture::after { content: ""; position: absolute; inset: 0; border: 5px solid #c62f2a; }
-.square[data-file]:not([data-file=""])::before, .square[data-rank]:not([data-rank=""])::before { position: absolute; line-height: 1; font-size: 16px; color: #16234d; }
-.square[data-file]:not([data-file=""])::before { content: attr(data-file); right: 2px; bottom: 1px; }
-.square[data-rank]:not([data-rank=""])::before { content: attr(data-rank); left: 2px; top: 1px; }
-/* the bottom-left square has both */
-.square[data-rank]:not([data-rank=""])[data-file]:not([data-file=""])::before { content: attr(data-rank); right: auto; bottom: auto; }
+/* the dot and the ring leave ::before and ::after free for the coordinates */
+.square.target { background-image: linear-gradient(rgb(28 47 94 / .5), rgb(28 47 94 / .5)); background-size: 26% 26%; background-position: center; background-repeat: no-repeat; }
+.square.capture { box-shadow: inset 0 0 0 5px #c62f2a; }
+.square::before, .square::after { position: absolute; line-height: 1; font-size: 16px; color: #16234d; }
+.square::before { content: attr(data-rank); left: 2px; top: 1px; }
+.square::after { content: attr(data-file); right: 2px; bottom: 1px; }
 
 #promotion { position: absolute; z-index: 2; inset: 0; display: flex; justify-content: center; align-items: center; gap: 18px; background: rgb(12 17 46 / .6); }
 #promotion button { width: 20%; aspect-ratio: 1; padding: 6px; }

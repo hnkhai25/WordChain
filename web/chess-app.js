@@ -424,6 +424,8 @@ function applyEvent(event) {
     if (playing || event.id !== room.hostId || room.members.size < 2) return;
     const two = [...room.members.keys()].slice(0, 2);
     const order = (event.order || []).filter((id) => two.includes(id));
+    // the score is between these two, so it starts again with a new opponent
+    if (room.seats && !two.every((id) => id === room.seats.w || id === room.seats.b)) room.tally = new Tally();
     room.seats = seatPlayers(order.length === 2 ? order : two, room.seats);
     const player = (id) => ({ id, key: id, name: room.members.get(id), you: id === room.id, color: room.colors.get(id) });
     startGame({ w: player(room.seats.w), b: player(room.seats.b) });
