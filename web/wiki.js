@@ -19,6 +19,11 @@ export function hasPhrase(text, word, isWord = () => false) {
   });
 }
 
+// A typo shows up in an article or two, a word people really use in many. At most 20 are looked at.
+export const MIN_ARTICLES = 2;
+export const enoughArticles = (texts, word, isWord) =>
+  texts.filter((text) => hasPhrase(text, word, isWord)).length >= MIN_ARTICLES;
+
 const plainText = (html) => new DOMParser().parseFromString(html, "text/html").body.textContent;
 const cache = new Map();
 
@@ -35,7 +40,7 @@ export async function isOnWiki(word, isWord) {
   if (!res.ok) throw new Error(`Wikipedia: ${res.status}`);
   const data = await res.json();
   if (!data.query) throw new Error("Wikipedia: không có kết quả hợp lệ");
-  const found = data.query.search.some((r) => hasPhrase(plainText(r.snippet), word, isWord));
+  const found = enoughArticles(data.query.search.map((r) => plainText(r.snippet)), word, isWord); // one snippet per article
   cache.set(key, found);
   return found;
 }

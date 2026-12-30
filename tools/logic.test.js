@@ -5,7 +5,7 @@ import {
   ChainGame, Game, Scoreboard, buildDictionary, buildMisspellings, candidates, followers, groupOf, hasFunctionWord, hasUnknownSyllable, initialsOf, isKnown, lookalike, nextRoundOrder,
   suggestLetters, suggestStart, syllablesOf, wordKey, wordList,
 } from "../web/logic.js";
-import { hasPhrase, isOnWiki } from "../web/wiki.js";
+import { MIN_ARTICLES, enoughArticles, hasPhrase, isOnWiki } from "../web/wiki.js";
 
 const read = (f) => readFileSync(new URL(`../web/${f}`, import.meta.url), "utf8");
 const dict = buildDictionary(read("dictionary.txt"));
@@ -258,4 +258,10 @@ test("từ gần giống một từ có sẵn thì bị nghi là viết sai", ()
   assert.equal(lookalike(full, "mọc nhĩ"), "mộc nhĩ");
   assert.equal(lookalike(full, "kiệt suất"), "kiệt xuất");
   for (const w of ["ham chơi", "giả ngu", "thái cát", "số sáu", "chó con", "nhĩ căn"]) assert.equal(lookalike(full, w), null, w);
+});
+
+test("Wikipedia: phải có đủ số bài dùng từ đó", () => {
+  const articles = (n) => Array(n).fill("Nhiều người thích ăn há cảo, bánh bao");
+  assert.ok(!enoughArticles(articles(MIN_ARTICLES - 1), "há cảo"));
+  assert.ok(enoughArticles(articles(MIN_ARTICLES), "há cảo"));
 });

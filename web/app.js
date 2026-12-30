@@ -334,7 +334,7 @@ async function checkOnline(word) {
   const id = lookup;
   $("checking").hidden = false;
   let found = false;
-  let message = `Không tìm thấy “${word}”.`;
+  let message = `“${word}” không có trong từ điển và ít thấy trên Wikipedia.`;
   try {
     found = await isOnWiki(word, (w) => dict.words.has(wordKey(w)));
   } catch {
