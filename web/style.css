@@ -11,6 +11,7 @@
   --title: #1c2f5e; --title-shadow: #fff; --error: #9b1c16; --snow: #fff; color-scheme: light;
   /* Player colors: sun, ice, rock, pine, sunset, blossom */
   --c0: #8f5300; --c1: #0a648c; --c2: #b0361f; --c3: #176846; --c4: #6a3fb5; --c5: #a02a6d;
+  --out-bg: #c3c5cc; --out-ink: #494c57;
 }
 :root[data-theme=dark] {
   --bg: #161f48; --panel: #1a2355; --edge: #0a0f2b; --hi: #3a4c8f; --lo: #121943; --drop: rgb(6 9 30 / .5);
@@ -19,6 +20,7 @@
   --mark: #ffc978;
   --title: #ffdda0; --title-shadow: #0a0f2b; --error: #ffa79f; --snow: rgb(222 233 255 / .92); color-scheme: dark;
   --c0: #ffc978; --c1: #8fd3ff; --c2: #ff9d8a; --c3: #8fe3b8; --c4: #c9adff; --c5: #ffabd5;
+  --out-bg: #3b3d47; --out-ink: #a9acb8;
 }
 * { box-sizing: border-box; }
 .c0 { --player: var(--c0); } .c1 { --player: var(--c1); } .c2 { --player: var(--c2); }
@@ -166,8 +168,12 @@ button.emoji:hover:not(:disabled) { scale: 1.15; }
 .player { padding: 26px 20px 22px; }
 /* Bold frame for the current player, drawn over the snow so all four sides show */
 .player.active::after { content: ""; position: absolute; inset: -10px; border: 8px solid var(--player); box-shadow: 0 0 0 4px var(--edge), inset 0 0 0 2px var(--edge); pointer-events: none; }
-.player.out h2, .player.out ol { opacity: .55; } /* do not fade the whole card, so the throw picker stays clear */
+/* Out of the game: a grey card. Only its contents are filtered, so the throw picker stays in color. */
+.player.out { --player: var(--out-ink); background: var(--out-bg); --top: var(--out-bg); --bottom: var(--edge); }
+.player.out h2, .player.out ol { filter: grayscale(1); opacity: .75; }
+.player.out li { color: var(--out-ink); background: transparent; }
 .player.out .name { text-decoration: line-through; }
+.player.out::after { content: "Đã loại"; position: absolute; left: 50%; bottom: -14px; translate: -50% 0; padding: 0 12px; white-space: nowrap; font-size: 22px; background: var(--edge); color: #fff; }
 .player h2 { color: var(--player); padding-bottom: 8px; border-bottom: 4px solid var(--player); display: flex; justify-content: space-between; gap: 12px; font-size: 32px; line-height: 1; margin: 0; }
 .player .name { min-width: 0; overflow-wrap: anywhere; }
 /* Many words scroll inside the card; more players per side means shorter cards */

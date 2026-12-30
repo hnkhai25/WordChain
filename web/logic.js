@@ -26,8 +26,12 @@ export const hasFunctionWord = (w) => wordKey(w).split(" ").some((s) => FUNCTION
 // "ăn uống" -> "ău". Tone marks are dropped, but Đ/D, Ă/Â/A, Ô/Ơ/O... are different letters.
 export const initialsOf = (w) => tidy(w).split(" ").map((s) => stripTone(s)[0]).join("");
 
+// The words of a plain list, one per line, as keys. "#" marks a comment.
+export const wordList = (text) => new Set(text.split("\n").map((line) => line.trim())
+  .filter((line) => line && !line.startsWith("#")).map(wordKey));
+
 // One word per line, a leading "*" marks a common word, "#" marks a comment.
-export function buildDictionary(texts) {
+export function buildDictionary(texts, banned = new Set()) {
   const words = new Map(); // key -> { key, text, common }
   const byInitials = new Map(); // "ch" -> [words]
   const byFirst = new Map(); // first syllable -> [words], for the word chain
@@ -37,7 +41,7 @@ export function buildDictionary(texts) {
     const common = raw.startsWith("*");
     const text = tidy(common ? raw.slice(1) : raw);
     const key = wordKey(text);
-    if (text.split(" ").length !== 2 || words.has(key)) continue;
+    if (text.split(" ").length !== 2 || words.has(key) || banned.has(key)) continue;
     const entry = { key, text, common };
     words.set(key, entry);
     addTo(byInitials, initialsOf(text), entry);
@@ -49,6 +53,16 @@ export function buildDictionary(texts) {
 function addTo(index, key, entry) {
   if (!index.has(key)) index.set(key, []);
   index.get(key).push(entry);
+}
+
+// Common misspellings, one "wrong = right" per line. Returns wrong word -> right word.
+export function buildMisspellings(text) {
+  const list = new Map();
+  for (const line of text.split("\n")) {
+    const [wrong, right] = line.split("=").map(tidy);
+    if (right && !wrong.startsWith("#")) list.set(wordKey(wrong), right);
+  }
+  return list;
 }
 
 export const isKnown = (dict, text) => dict.words.has(wordKey(text));
@@ -125,7 +139,6 @@ export class Game {
     this.used = new Map(); // key -> { text, player }
     this.turn = 0;
     this.over = false;
-    this.exhausted = false;
     this.players = players.map((p) => {
       const player = { ...p, out: false, score: 0 };
       if (p.bot) this.teach(player);
@@ -144,8 +157,6 @@ export class Game {
 
   // Every word that fits the current turn, used ones included.
   get pool() { return candidates(this.dict, this.letters); }
-  // No word left to answer with: the game ends.
-  get complete() { return !this.missed.length; }
 
   get current() { return this.players[this.turn]; }
   get winners() { return this.over ? this.players.filter((p) => !p.out) : []; }
@@ -186,13 +197,7 @@ export class Game {
     this.used.set(wordKey(input), { text: tidy(input), player: this.current });
     this.current.score++;
     this.record(tidy(input));
-    if (this.complete) {
-      // Whoever used the last word wins
-      for (const p of this.players) p.out = p !== this.current;
-      this.over = this.exhausted = true;
-    } else {
-      this.nextTurn();
-    }
+    this.nextTurn(); // even with no dictionary word left: players may know one that is missing from it
     return null;
   }
 
@@ -203,6 +208,7 @@ export class Game {
   }
 
   // Remove a player, even when it is not their turn (left the room).
+  // The game only ends this way: the last one who has not given up wins.
   remove(player) {
     if (this.over || player.out) return;
     player.out = true;
@@ -241,7 +247,7 @@ export class Scoreboard {
 }
 
 // Word chain: each word starts with the last syllable of the one before it.
-// Whoever leaves no dictionary word to continue with wins. A player who gives up passes on the same syllable.
+// A dead end is not the end: whoever cannot continue gives up, the next player gets the same syllable.
 export class ChainGame extends Game {
   constructor(dict, start, players, random = Math.random) {
     super(dict, "", players, random);

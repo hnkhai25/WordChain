@@ -30,7 +30,10 @@ medium = {clean(w) for w in lines(WORDLIST + "Viet39K.txt")}
 
 # Common = in the 22K list and in all 3 dictionaries
 common = {w for w in small if len(uts.get(w, ())) == 3}
-words = sorted(w for w in uts.keys() | small | medium if valid(w))
+# Known misspellings stay out ("wrong = right" per line)
+misspelled = {line.split("=")[0].strip() for line in (WEB / "misspelled.txt").read_text(encoding="utf-8").splitlines()
+              if "=" in line}
+words = sorted(w for w in uts.keys() | small | medium if valid(w) and w not in misspelled)
 # Common words go first, so the common form wins between spelling variants
 words.sort(key=lambda w: w not in common)
 

@@ -16,14 +16,14 @@ Your browser opens http://localhost:8025. Press `Ctrl+C` in the terminal to stop
 ## Two ways to play
 
 - **Two letters (Hai chữ cái):** the game described above.
-- **Word chain (Nối từ):** each word must start with the last syllable of the previous one, so *con cá* can be followed by *cá heo*. The game suggests an opening word, or you type one from the dictionary. A player who cannot continue gives up and the next player gets the same syllable. Whoever plays a word that no dictionary word can follow wins at once. The computer's levels have the same word limits as below, and the harder levels leave you fewer ways to continue.
+- **Word chain (Nối từ):** each word must start with the last syllable of the previous one, so *con cá* can be followed by *cá heo*. The game suggests an opening word, or you type one from the dictionary. A player who cannot continue gives up and the next player gets the same syllable. Running out of dictionary words does not end the game, since players may know words the dictionary lacks. The computer's levels have the same word limits as below, and the harder levels leave you fewer ways to continue.
 
 Both use the same dictionary and work in every mode below.
 
 ## Game modes
 
 - **Against the computer:** the computer knows up to 6 words on Easy, 15 on Medium, and the whole dictionary on Hard.
-- **Friends on one computer:** 2 to 6 players take turns at the same keyboard. The last player left wins, or whoever uses the last dictionary word the letters allow.
+- **Friends on one computer:** 2 to 6 players take turns at the same keyboard. A game ends only when all but one have given up; the last player left wins.
 - **Friends on different devices:** 2 to 6 players join a room and share one game, each on their own screen, with a chat box under the board. Click your own card to send a reaction, or another player's card to throw a tomato (or an egg, a snowball, a flower, a shoe) at them.
 
 You can type the two letters yourself or let the game suggest a pair. Suggestions come from the group you pick, based on how many dictionary words the pair has: easy (200 or more), medium (100–199) or hard (under 100). Only pairs with at least 5 common words are suggested. The group of the current pair is shown during the game. At the end, the game lists the dictionary words nobody used. When you play several games in a row, it also keeps score: the number of games each player has won. The score starts again when the players or the computer's level change, when you reload a local game, or when you leave a room.
@@ -41,8 +41,8 @@ The buttons in the top right corner switch between the night scene (dark mode, t
 
 ## How words are checked
 
-1. **Dictionary:** about 48,000 two-syllable words, stored locally. Proper names are not included.
-2. **Wikipedia:** for anything else, the game searches Vietnamese Wikipedia. If the two syllables appear side by side in an article, the word counts automatically. This check does not understand meaning either, so some nonsense can pass. Phrases containing a function word such as *không* (not) or *của* (of) are never accepted this way.
+1. **Dictionary:** about 50,000 two-syllable words, stored locally. Proper names are not included.
+2. **Wikipedia:** for anything else, the game searches Vietnamese Wikipedia. If the two syllables appear side by side in an article, the word counts automatically. This check does not understand meaning either, so some nonsense can pass. Common misspellings listed in `web/misspelled.txt` are refused with the correct spelling. Phrases containing a function word such as *không* (not) or *của* (of) are never accepted this way.
 3. **Players:** if Wikipedia has no match or cannot be reached, you can still accept the word with the "Vẫn tính từ này" (count it anyway) button.
 
 Words accepted in steps 2 and 3 are saved to `web/custom-words.txt`. By default only the computer running the server can save them. To undo one, delete its line and reload the page.
@@ -95,8 +95,12 @@ This copies the game to `~/wordchain` on the server and starts it if it is not r
 | `web/react.js` | Reaction and throwing animations |
 | `web/emoji/` | Animated reaction icons: [Noto Emoji Animation](https://googlefonts.github.io/noto-emoji-animation/) by Google, CC BY 4.0, resized |
 | `web/dictionary.txt` | Main word list; `*` marks common words |
+| `web/wiktionary.txt` | Extra words from Wiktionary |
+| `web/misspelled.txt` | Common misspellings the game refuses (`wrong = right`) |
+| `web/vulgar.txt` | Crude words the game does not count and the computer never plays |
 | `web/custom-words.txt` | Words you have added |
 | `tools/build_words.py` | Downloads the sources and rebuilds `dictionary.txt` |
+| `tools/build_wiktionary.js` | Downloads the Wiktionary extracts and rebuilds `wiktionary.txt` |
 
 ## Tests
 
@@ -110,5 +114,6 @@ python tools/test_rooms.py
 ## Word list sources
 
 - `dictionary.txt`: [undertheseanlp/dictionary](https://github.com/undertheseanlp/dictionary) (GPL-3.0) and [duyet/vietnamese-wordlist](https://github.com/duyet/vietnamese-wordlist) (GPL-2.0)
+- `wiktionary.txt`: [Vietnamese](https://vi.wiktionary.org) and [English](https://en.wiktionary.org) Wiktionary, extracted with [wiktextract](https://kaikki.org), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Changes: only two-syllable words missing from `dictionary.txt`, without proper names and misspellings.
 
 Check these terms before redistributing the word lists.

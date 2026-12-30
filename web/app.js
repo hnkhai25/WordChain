@@ -1,6 +1,6 @@
 import {
-  ChainGame, Game, Scoreboard, buildDictionary, candidates, followers, groupOf, initialsOf, isKnown, shuffle,
-  suggestLetters, suggestStart, tidy, wordKey,
+  ChainGame, Game, Scoreboard, buildDictionary, buildMisspellings, candidates, followers, groupOf, initialsOf, isKnown, shuffle,
+  suggestLetters, suggestStart, tidy, wordKey, wordList as parseList,
 } from "./logic.js";
 import { isOnWiki } from "./wiki.js";
 import { Room } from "./room.js";
@@ -221,6 +221,9 @@ function nextTurn() {
   $("turn").textContent = current.bot ? "Máy đang nghĩ…"
     : current.you ? "Đến lượt bạn" : `Đến lượt ${current.name}`;
   $("turn").className = `c${current.color}`;
+  if (room && game.players.some((p) => p.you && p.out)) {
+    $("turn").textContent = `Bạn đã bị loại, đang xem · lượt ${current.bot ? "Máy" : current.name}`;
+  }
   $("error").textContent = "";
   hideUnknown();
   $("word").value = "";
@@ -276,6 +279,15 @@ function hideUnknown() {
 
 // Not in the dictionary: ask Wikipedia. Found means accepted, otherwise the player decides.
 async function checkOnline(word) {
+  if (dict.banned.has(wordKey(word))) {
+    $("error").textContent = `“${word}” là từ tục, không được tính.`;
+    return sfx("wrong");
+  }
+  const right = dict.misspelled.get(wordKey(word));
+  if (right) { // a known misspelling is refused, even though Wikipedia may contain it
+    $("error").textContent = `“${word}” viết sai chính tả, đúng là “${right}”.`;
+    return sfx("wrong");
+  }
   const id = lookup;
   $("checking").hidden = false;
   let found = false;
@@ -329,7 +341,6 @@ function showResult() {
   $("summary").textContent = game.chain
     ? `Nối từ · mở đầu “${game.start}” · đã nối ${chained} từ`
     : `Hai chữ cái: ${game.letters.toUpperCase().split("").join(" – ")} · ${groupText(game.letters)}`;
-  if (game.exhausted) $("summary").textContent += " · Từ điển đã hết từ để đáp";
   $("missed-title").textContent = game.chain ? `Có thể nối tiếp “${game.syllable}”` : "Từ bỏ lỡ";
   $("faces").replaceChildren(...game.players.map((p) => {
     const face = el("span", p.out ? "😭" : "😄", "face");
@@ -725,8 +736,13 @@ async function load(file, optional = false) {
 }
 
 async function loadDictionary() {
-  const texts = await Promise.all([load("dictionary.txt"), load("custom-words.txt", true)]);
-  return buildDictionary(texts);
+  const [main, custom, wiktionary, misspelled, vulgar] = await Promise.all([
+    load("dictionary.txt"), load("custom-words.txt", true),
+    load("wiktionary.txt", true), load("misspelled.txt", true), load("vulgar.txt", true),
+  ]);
+  const banned = parseList(vulgar);
+  // the first line for a word wins, so the player's own words go before Wiktionary's
+  return { ...buildDictionary([main, custom, wiktionary], banned), misspelled: buildMisspellings(misspelled), banned };
 }
 
 try {

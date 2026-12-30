@@ -6532,7 +6532,6 @@
 *sát hại
 *sát khí
 *sát nhân
-*sát nhập
 *sát phạt
 *sát sao
 *sát sinh
@@ -43464,7 +43463,6 @@ xứng ý
 xứng đôi
 xử bậy
 xử bắn
-xử dụng
 xử giảo
 xử hoà
 xử hòa
@@ -45912,7 +45910,6 @@ yểu tử
 đường xiên
 đường xoi
 đường xuôi
-đường xá
 đường đi
 đường đôi
 đường đường

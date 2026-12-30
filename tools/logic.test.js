@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  ChainGame, Game, Scoreboard, buildDictionary, candidates, followers, groupOf, hasFunctionWord, initialsOf, isKnown,
-  suggestLetters, suggestStart, wordKey,
+  ChainGame, Game, Scoreboard, buildDictionary, buildMisspellings, candidates, followers, groupOf, hasFunctionWord, initialsOf, isKnown,
+  suggestLetters, suggestStart, wordKey, wordList,
 } from "../web/logic.js";
 import { hasPhrase, isOnWiki } from "../web/wiki.js";
 
@@ -49,12 +49,19 @@ test("nhiều người: người bí bị bỏ lượt", () => {
   assert.equal(g.current.name, "B");
 });
 
-test("hết từ thì người đánh từ cuối thắng", () => {
-  const g = new Game(buildDictionary("cá heo\ncơ hội"), "ch", two);
+test("từ điển hết từ vẫn chơi tiếp, chỉ thua khi chịu thua", () => {
+  const d = buildDictionary("cá heo\ncơ hội");
+  const g = new Game(d, "ch", [...two, { name: "C" }]);
   g.play("cá heo");
-  g.play("cơ hội");
-  assert.ok(g.over && g.exhausted);
-  assert.deepEqual(g.winners.map((p) => p.name), ["B"]);
+  g.play("cơ hội"); // B uses the last dictionary word
+  assert.equal(g.missed.length, 0);
+  assert.equal(g.over, false);
+  assert.equal(g.accept("cơm hến"), null); // C knows one that is missing
+  g.giveUp(); // A
+  assert.equal(g.current.name, "B");
+  g.giveUp();
+  assert.ok(g.over);
+  assert.deepEqual(g.winners.map((p) => p.name), ["C"]); // who gave the last word
 });
 
 test("máy luôn đánh từ hợp lệ, và cuối cùng cũng bí", () => {
@@ -98,7 +105,7 @@ test("người chơi tự chấp nhận từ", () => {
   g.play("cá heo");
   assert.equal(g.over, false);
   g.play("cơ hội");
-  assert.ok(g.exhausted);
+  assert.equal(g.over, false);
   assert.equal(new Game(d, "ch", two).play("cơm hến"), null);
 });
 
@@ -135,8 +142,10 @@ test("nối từ: tiếng đầu phải trùng tiếng cuối của từ trướ
   assert.match(g.play("con cá"), /đã được dùng/);
   assert.equal(g.play("con hòa"), null);
   assert.equal(g.play("hoà bình"), null); // "hoà" and "hòa" are the same syllable
-  assert.equal(g.missed.length, 0); // nothing can follow "bình"
-  assert.ok(g.over && g.exhausted);
+  assert.equal(g.over, false); // nothing in the dictionary follows "bình", still not the end
+  assert.equal(g.missed.length, 0);
+  g.giveUp();
+  assert.ok(g.over);
   assert.deepEqual(g.winners.map((p) => p.name), ["A"]);
 });
 
@@ -187,4 +196,22 @@ test("tỉ số: cộng dồn số ván thắng", () => {
   finish(0);
   assert.equal(score.played, 3);
   assert.deepEqual(g.players.map((p) => score.of(p)), [2, 1]);
+});
+
+test("từ điển Wiktionary: chỉ bổ sung từ mới, không có từ viết sai", () => {
+  const extra = buildDictionary(read("wiktionary.txt"));
+  const misspelled = buildMisspellings(read("misspelled.txt"));
+  assert.equal(misspelled.get(wordKey("kiệt suất")), "kiệt xuất");
+  assert.ok(extra.words.size > 3000);
+  for (const key of extra.words.keys()) assert.ok(!dict.words.has(key), key);
+  for (const key of misspelled.keys()) assert.ok(!dict.words.has(key) && !extra.words.has(key), key);
+  assert.ok(isKnown(extra, "há cảo"));
+});
+
+test("từ tục trong vulgar.txt không có trong từ điển khi chơi", () => {
+  const banned = wordList(read("vulgar.txt"));
+  const d = buildDictionary([read("dictionary.txt"), read("wiktionary.txt")], banned);
+  assert.ok(banned.size > 40);
+  for (const key of banned) assert.ok(!d.words.has(key), key);
+  assert.ok(isKnown(d, "hiếp dâm")); // formal words stay
 });
