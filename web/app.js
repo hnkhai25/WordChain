@@ -136,8 +136,6 @@ function submitSetup() {
 function startGame({ word, letters }, players, rounds = []) {
   game = word ? new ChainGame(dict, word, players) : new Game(dict, letters, players);
   game.rounds = rounds;
-  // the host may move on when the players are stuck
-  $("next-round").hidden = !(room && room.hostId === room.id);
   $("next-round").disabled = false;
   $("next-round").textContent = word ? "Đổi từ mới" : "Đổi chữ mới";
   $("tiles").hidden = !!game.chain;
@@ -241,6 +239,9 @@ function setInputs(enabled) {
   for (const c of $("answer").elements) c.disabled = !enabled;
 }
 
+// A new round needs a last word, which earns the point, and in a word chain somebody who has given up
+const canMoveOn = () => !!game.lastAuthor && (!game.chain || game.surrendered);
+
 function nextTurn() {
   if (game.over) return showResult();
   const { current } = game;
@@ -258,6 +259,8 @@ function nextTurn() {
   if (room && game.players.some((p) => p.you && p.out)) {
     $("turn").textContent = `Bạn đã bị loại, đang xem · lượt ${current.bot ? "Máy" : current.name}`;
   }
+  // the host may move on when the players are stuck
+  $("next-round").hidden = !(room && room.hostId === room.id && canMoveOn());
   $("error").textContent = "";
   hideUnknown();
   $("word").value = "";
@@ -543,6 +546,7 @@ async function applyEvent(event) {
   } else if (event.type === "start") {
     // "next" moves a running game on to a new round, any other start needs no game running
     if (Boolean(event.next) !== Boolean(playing) || event.id !== room.hostId || room.members.size < 2) return;
+    if (event.next && !canMoveOn()) return;
     const current = room;
     const fresh = await loadDictionary(); // so every machine uses the same dictionary
     if (room !== current) return;
@@ -558,8 +562,7 @@ async function applyEvent(event) {
       id, name: room.members.get(id), you: id === room.id, color: room.colors.get(id),
     })), rounds);
     if (event.next) {
-      const point = scorer ? ` ${scorer.name} được 1 điểm.` : " Lượt trước không ai được điểm.";
-      social.note(`— Chủ phòng mở lượt ${rounds.length + 1}.${point} —`);
+      social.note(`— Chủ phòng mở lượt ${rounds.length + 1}. ${scorer.name} được 1 điểm. —`);
     }
   } else if (isTurn && event.type === "word") {
     applyWord(event.word);

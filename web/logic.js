@@ -296,10 +296,10 @@ export class Scoreboard {
     for (const p of game.winners) this.award(p);
   }
 
-  // Count a round the host cut short. Returns who got the point, or null if nobody did: no word was given,
-  // or nobody gave up (so the host cannot play a word and move on at once to take the point).
+  // Count a round the host cut short: the point goes to whoever gave its last word.
+  // Returns that player, or null if no word was given.
   addRound(game) {
-    const author = game.surrendered ? game.lastAuthor : null;
+    const author = game.lastAuthor;
     if (author) {
       this.played++;
       this.award(author);
