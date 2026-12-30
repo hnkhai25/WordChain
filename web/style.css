@@ -178,6 +178,14 @@ button.emoji:hover:not(:disabled) { scale: 1.15; }
   .player ol { max-height: 240px; }
 }
 
+.score { text-align: center; font-size: 30px; line-height: 1.2; overflow-wrap: anywhere; }
+.score span { color: var(--player); }
+.score b { font-weight: 400; font-size: 1.3em; }
+.score small { display: block; font-size: 20px; color: var(--muted); }
+#score { margin: 0 0 14px; font-size: 26px; }
+#score small { display: none; }
+#result-score { margin: 20px 0 0; }
+
 #verdict { font-size: 40px; margin-top: 0; line-height: 1.15; overflow-wrap: anywhere; }
 #verdict:focus { outline: none; }
 #faces { list-style: none; display: flex; flex-wrap: wrap; gap: 24px; padding: 0; margin: 24px 0 32px; }
@@ -216,6 +224,7 @@ summary { cursor: pointer; font-size: 26px; }
   #play:has(#chat:not([hidden])) #chain .tile { height: 76px; font-size: 44px; }
   #play:has(#chat:not([hidden])) #chain-head { font-size: 36px; }
   #play:has(#chat:not([hidden])) #group { margin-top: 8px; }
+  #play:has(#chat:not([hidden])) #score { margin-bottom: 6px; font-size: 22px; }
   #play:has(#chat:not([hidden])) #turn { margin: 6px 0 10px; font-size: 30px; }
   #play:has(#chat:not([hidden])) #error { margin: 6px 0; }
   #play:has(#chat:not([hidden])) #board > .row { margin-top: 6px; }

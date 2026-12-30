@@ -220,6 +220,25 @@ export class Game {
   }
 }
 
+// Games won over several games in a row. A player is told apart by room id, or by seat and name.
+export class Scoreboard {
+  constructor() {
+    this.played = 0;
+    this.wins = new Map();
+  }
+
+  static keyOf(player) { return player.id ?? `${player.color}:${player.name}`; }
+
+  of(player) { return this.wins.get(Scoreboard.keyOf(player)) || 0; }
+
+  // Count a finished game. A draw counts as played but gives nobody a point.
+  add(game) {
+    this.played++;
+    if (game.exhausted) return;
+    for (const p of game.winners) this.wins.set(Scoreboard.keyOf(p), this.of(p) + 1);
+  }
+}
+
 // Word chain: each word starts with the last syllable of the one before it.
 // A dead end is not the end: whoever cannot continue gives up, the next player gets the same syllable.
 export class ChainGame extends Game {

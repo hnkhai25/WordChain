@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  ChainGame, Game, buildDictionary, candidates, followers, groupOf, hasFunctionWord, initialsOf, isKnown,
+  ChainGame, Game, Scoreboard, buildDictionary, candidates, followers, groupOf, hasFunctionWord, initialsOf, isKnown,
   suggestLetters, suggestStart, wordKey,
 } from "../web/logic.js";
 import { hasPhrase, isOnWiki } from "../web/wiki.js";
@@ -173,4 +173,23 @@ test("nối từ: từ mở đầu đề xuất luôn nối được", () => {
     assert.ok(isKnown(dict, word), word);
     assert.ok(followers(dict, word.split(" ")[1]).filter((w) => w.common).length >= 5, word);
   }
+});
+
+test("tỉ số: cộng dồn số ván thắng, ván hoà không ai được điểm", () => {
+  const score = new Scoreboard();
+  const seats = [{ name: "A", color: 0 }, { name: "B", color: 1 }];
+  const finish = (loser) => {
+    const g = new Game(dict, "th", seats);
+    g.remove(g.players[loser]);
+    score.add(g);
+    return g;
+  };
+  const g = finish(1);
+  finish(1);
+  finish(0);
+  assert.equal(score.played, 3);
+  assert.deepEqual(g.players.map((p) => score.of(p)), [2, 1]);
+  score.add({ exhausted: true, winners: g.players });
+  assert.equal(score.played, 4);
+  assert.deepEqual(g.players.map((p) => score.of(p)), [2, 1]);
 });

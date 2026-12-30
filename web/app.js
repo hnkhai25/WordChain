@@ -1,5 +1,5 @@
 import {
-  ChainGame, Game, buildDictionary, candidates, followers, groupOf, initialsOf, isKnown, shuffle,
+  ChainGame, Game, Scoreboard, buildDictionary, candidates, followers, groupOf, initialsOf, isKnown, shuffle,
   suggestLetters, suggestStart, tidy, wordKey,
 } from "./logic.js";
 import { isOnWiki } from "./wiki.js";
@@ -16,6 +16,8 @@ let room = null; // not null while in a networked room
 let replaying = false; // no sounds while replaying old room events
 let listTimer, listShown; // open room list
 let lookup = 0; // bumped to ignore late Wikipedia results
+let localScore = new Scoreboard(), localRoster = ""; // score on this machine, for the same players
+const scoreboard = () => (room ? room.score : localScore); // a room keeps its own
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -120,6 +122,9 @@ function submitSetup() {
   const players = selected("mode") === "bot"
     ? [{ name: "Bạn", you: true }, { name: "Máy", bot: selected("level") }]
     : [...$("names").querySelectorAll("input")].map((i) => ({ name: i.value.trim() || i.placeholder }));
+  // Different players or another bot level start the score again
+  const roster = JSON.stringify(players);
+  if (roster !== localRoster) [localScore, localRoster] = [new Scoreboard(), roster];
   startGame(chosenStart(), shuffle(players.map((p, color) => ({ ...p, color }))));
 }
 
@@ -151,6 +156,7 @@ function startGame({ word, letters }, players) {
   });
   $("chat").hidden = !room; // only networked rooms have someone to chat with
   closeReactions();
+  renderScore($("score"), game.players);
   // A spectator who joined mid-game has no card, so they send emotions from the chat box
   $("react-toggle").hidden = game.players.some((p) => p.you);
   show("play");
@@ -165,6 +171,20 @@ function newGame() {
   suggest();
   show("setup");
   $("start").focus();
+}
+
+// Games won so far: "An 2 – 1 Bình" for two players, a ranking for more
+function renderScore(node, players) {
+  const score = scoreboard();
+  node.hidden = !score.played;
+  const name = (p) => el("span", p.name, `c${p.color}`);
+  const wins = (p) => el("b", score.of(p));
+  const seated = [...players].sort((a, b) => a.color - b.color); // the turn order changes every game
+  const line = seated.length === 2
+    ? [name(seated[0]), " ", wins(seated[0]), " – ", wins(seated[1]), " ", name(seated[1])]
+    : seated.sort((a, b) => score.of(b) - score.of(a))
+      .flatMap((p, i) => [i ? " · " : "", name(p), " ", wins(p)]);
+  node.replaceChildren(el("small", `Tỉ số sau ${score.played} ván`), ...line);
 }
 
 // ---------- During a game ----------
@@ -300,6 +320,8 @@ function wordList(words) {
 function showResult() {
   hideUnknown();
   if (room && !replaying && room.hostId === room.id) room.send({ type: "end" }).catch(() => {});
+  scoreboard().add(game); // runs once per game, also while a room is replayed after a reload
+  renderScore($("result-score"), game.players);
   const [winner] = game.winners;
   $("verdict").textContent = game.exhausted ? "Hoà! Đã tìm hết mọi từ."
     : winner.bot ? "Máy thắng rồi!"
@@ -386,6 +408,7 @@ async function enterRoom(code = $("code").value.trim().toUpperCase()) {
 
 function openRoom(newRoom) {
   room = newRoom;
+  room.score = new Scoreboard();
   game = null;
   $("lobby-letters").append($("letters-field"));
   showLobby();
@@ -453,7 +476,8 @@ function showLobby() {
 function renderLobby() {
   const isHost = room.hostId === room.id;
   $("members").replaceChildren(...[...room.members].map(([id, name]) =>
-    el("li", name + (id === room.id ? " (bạn)" : "") + (id === room.hostId ? " – chủ phòng" : ""), `c${room.colors.get(id)}`)));
+    el("li", name + (id === room.id ? " (bạn)" : "") + (id === room.hostId ? " – chủ phòng" : "")
+      + (room.score.played ? ` · thắng ${room.score.of({ id })} ván` : ""), `c${room.colors.get(id)}`)));
   $("letters-field").hidden = $("room-start").hidden = !isHost;
   $("lobby-status").textContent = room.members.size < 2 ? "Đang chờ người khác vào phòng…"
     : isHost ? "" : `Đang chờ ${room.members.get(room.hostId)} bắt đầu…`;
