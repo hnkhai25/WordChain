@@ -96,7 +96,7 @@ This copies the game to `~/wordchain` on the server and starts it if it is not r
 | `web/app.js` | Word game user interface |
 | `web/chess.html`, `web/chess-app.js`, `web/chess.css` | Chess page |
 | `web/chess-logic.js` | Chess players, results and score on top of the move rules |
-| `web/chess-pieces.js` | Pixel-art chess pieces, drawn in code |
+| `web/chess-pieces.js` | Chess pieces, drawn in code as vector shapes |
 | `web/chess-effects.js` | How the pieces move, get taken and fall |
 | `web/vendor/chess.js` | Move rules: [chess.js](https://github.com/jhlywa/chess.js) 1.4.0 by Jeff Hlywa, BSD 2-Clause (`chess.js.LICENSE`) |
 | `web/social.js`, `web/ui.js` | Chat, reactions, room list and corner buttons shared by both games |
