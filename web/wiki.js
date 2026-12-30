@@ -2,18 +2,20 @@
 import { hasFunctionWord, wordKey } from "./logic.js";
 
 // Only counts when the two syllables really are adjacent: rejects "quả, thịt" and "Toy-Con Bàn phím".
-// Also rejects a first syllable belonging to the word before it, as "phu sắc" in "công phu sắc nét". isWord looks up the dictionary.
+// Also rejects a syllable belonging to a neighbouring word, as "phu sắc" in "công phu sắc nét"
+// or "bè phát" in "cá bè phát triển". isWord looks up the dictionary.
 export function hasPhrase(text, word, isWord = () => false) {
   const target = wordKey(word);
   const tokens = [...text.matchAll(/\p{L}+/gu)];
   const adjacent = (a, b) => /^\s+$/.test(text.slice(a.index + a[0].length, b.index));
   const takenByPrevious = (p, a) => p && adjacent(p, a) && isWord(`${p[0]} ${a[0]}`);
+  const takenByNext = (b, n) => n && adjacent(b, n) && isWord(`${b[0]} ${n[0]}`);
   return tokens.slice(1).some((b, i) => {
     const a = tokens[i];
     const secondIsCapital = b[0][0] !== b[0][0].toLowerCase();
     return adjacent(a, b) && !secondIsCapital && text[a.index - 1] !== "-"
       && wordKey(`${a[0]} ${b[0]}`) === target
-      && !takenByPrevious(tokens[i - 1], a);
+      && !takenByPrevious(tokens[i - 1], a) && !takenByNext(b, tokens[i + 2]);
   });
 }
 

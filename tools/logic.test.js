@@ -119,7 +119,7 @@ test("Wikipedia: hai tiếng phải đi liền nhau", () => {
   const isWord = (w) => dict.words.has(wordKey(w));
   assert.ok(!hasPhrase("trang trí công phu sắc sảo", "phu sắc", isWord));
   assert.ok(!hasPhrase("chạm khắc công phu sắc nét", "phu sắc", isWord));
-  assert.ok(hasPhrase("chứ còn giả ngu đần như", "giả ngu", isWord)); // still accepted when the next syllable forms a word of its own
+  assert.ok(!hasPhrase("chứ còn giả ngu đần như", "giả ngu", isWord)); // "ngu đần": another sentence has to show it
 });
 
 test("cụm có hư từ không được tự tính", async () => {
@@ -244,4 +244,11 @@ test("tiếng không có trong từ điển thì không hỏi Wikipedia", () => 
   const syllables = syllablesOf([read("dictionary.txt"), read("wiktionary.txt")]);
   for (const w of ["nhiên lieu", "ngưòi ta", "học sih"]) assert.ok(hasUnknownSyllable(syllables, w), w);
   for (const w of ["nhiên liệu", "há cảo", "giả ngu", "ham chơi", "hoà bình"]) assert.ok(!hasUnknownSyllable(syllables, w), w);
+});
+
+test("Wikipedia: tiếng sau thuộc về từ kế tiếp thì không tính", () => {
+  const isWord = (w) => isKnown(dict, w);
+  assert.ok(!hasPhrase("Nuôi cá bè phát triển trên sông", "bè phát", isWord));
+  assert.ok(hasPhrase("Nuôi cá bè phát triển trên sông", "bè phát")); // only the dictionary can tell
+  assert.ok(hasPhrase("Nhiều người thích ăn há cảo, bánh bao", "há cảo", isWord));
 });
