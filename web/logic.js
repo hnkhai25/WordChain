@@ -139,6 +139,7 @@ export class Game {
     this.used = new Map(); // key -> { text, player }
     this.turn = 0;
     this.over = false;
+    this.surrendered = false; // someone has given up (leaving the room does not count)
     this.players = players.map((p) => {
       const player = { ...p, out: false, score: 0 };
       if (p.bot) this.teach(player);
@@ -161,6 +162,9 @@ export class Game {
   get current() { return this.players[this.turn]; }
   get winners() { return this.over ? this.players.filter((p) => !p.out) : []; }
   get missed() { return this.pool.filter((w) => !this.used.has(w.key)); }
+
+  // Who gave the latest word, or null if nobody has yet
+  get lastAuthor() { return [...this.used.values()].at(-1)?.player ?? null; }
 
   // Returns null if valid, otherwise the reason. Does not check whether the word means anything.
   checkRules(input) {
@@ -204,6 +208,7 @@ export class Game {
   record() {}
 
   giveUp() {
+    this.surrendered = true;
     this.remove(this.current);
   }
 
@@ -228,7 +233,8 @@ export class Game {
   }
 }
 
-// Games won over several games in a row. A player is told apart by room id, or by seat and name.
+// Points over several games in a row: one for a game won, one for the last word of a round the host cut short
+// after somebody had given up. A player is told apart by room id, or by seat and name.
 export class Scoreboard {
   constructor() {
     this.played = 0;
@@ -242,8 +248,21 @@ export class Scoreboard {
   // Count a finished game
   add(game) {
     this.played++;
-    for (const p of game.winners) this.wins.set(Scoreboard.keyOf(p), this.of(p) + 1);
+    for (const p of game.winners) this.award(p);
   }
+
+  // Count a round the host cut short. Returns who got the point, or null if nobody did: no word was given,
+  // or nobody gave up (so the host cannot play a word and move on at once to take the point).
+  addRound(game) {
+    const author = game.surrendered ? game.lastAuthor : null;
+    if (author) {
+      this.played++;
+      this.award(author);
+    }
+    return author;
+  }
+
+  award(player) { this.wins.set(Scoreboard.keyOf(player), this.of(player) + 1); }
 }
 
 // Turn order of a new round inside the same game: the turn passes on to the player after `turn`,

@@ -141,10 +141,10 @@ main:has(#play:not([hidden])) { max-width: 1180px; }
 #rounds td[class] { color: var(--player); text-align: left; }
 
 /* Replying: plain text buttons, without the pixel frame */
-#chat .quote, #chat .reply, #reply-cancel { min-height: 0; padding: 0; background: none; box-shadow: none; font-size: 18px; color: var(--muted); }
+#chat .reply, #reply-cancel { min-height: 0; padding: 0; background: none; box-shadow: none; font-size: 18px; color: var(--muted); }
 #chat .reply { padding: 0 6px; line-height: 1; opacity: .6; }
 #chat .reply:hover { opacity: 1; }
-#chat .quote { display: block; max-width: 100%; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-left: 4px solid var(--player); padding-left: 8px; }
+#chat-log ul { list-style: none; margin: 2px 0 4px 6px; padding-left: 18px; border-left: 3px solid var(--btn-hi); }
 #reply-bar { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; color: var(--muted); font-size: 20px; }
 #reply-to { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #reply-to strong { font-weight: 400; color: var(--player); }
@@ -248,6 +248,7 @@ summary { cursor: pointer; font-size: 26px; }
   #play:has(#chat:not([hidden])) #chain-head { font-size: 36px; }
   #play:has(#chat:not([hidden])) #group { margin-top: 8px; }
   #play:has(#chat:not([hidden])) #score { margin-bottom: 6px; font-size: 22px; }
+  #play:has(#score:not([hidden])) #chat-log { height: clamp(100px, 100vh - 670px, 380px); } /* room for the score line */
   #play:has(#chat:not([hidden])) #turn { margin: 6px 0 10px; font-size: 30px; }
   #play:has(#chat:not([hidden])) #error { margin: 6px 0; }
   #play:has(#chat:not([hidden])) #board > .row { margin-top: 6px; gap: 12px; }

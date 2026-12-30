@@ -221,3 +221,21 @@ test("lượt mới: người kế tiếp đi trước, người rời phòng b�
   assert.deepEqual(nextRoundOrder([3, 1, 2], 2, new Set([1, 2, 3])), [3, 1, 2]);
   assert.deepEqual(nextRoundOrder([3, 1, 2], 0, new Set([2, 3, 4])), [2, 3, 4]);
 });
+
+test("đổi từ giữa ván: có người chịu thua thì người đưa ra từ cuối được điểm", () => {
+  const score = new Scoreboard();
+  const seats = [{ name: "A", color: 0 }, { name: "B", color: 1 }, { name: "C", color: 2 }];
+  const chain = new ChainGame(dict, "con cá", seats);
+  chain.giveUp();
+  assert.equal(score.addRound(chain), null); // the opening word belongs to nobody
+  assert.equal(score.played, 0);
+  const g = new Game(buildDictionary("cá heo\ncơ hội\ncá hồi"), "ch", seats);
+  g.play("cá heo");
+  g.play("cơ hội");
+  g.remove(g.players[0]); // leaving the room is not giving up
+  assert.equal(score.addRound(g), null);
+  g.giveUp(); // C
+  assert.equal(score.addRound(g).name, "B");
+  assert.deepEqual(g.players.map((p) => score.of(p)), [0, 1, 0]);
+  assert.equal(score.played, 1);
+});

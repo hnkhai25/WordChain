@@ -16,7 +16,7 @@ let room = null; // not null while in a networked room
 let replaying = false; // no sounds while replaying old room events
 let listTimer, listShown; // open room list
 let lookup = 0; // bumped to ignore late Wikipedia results
-const chats = new Map(); // message number -> { name, color, text, line }, to quote in replies
+const chats = new Map(); // message number -> { name, color, text, thread }, what replies point at
 let replyTo = null; // number of the message being replied to
 let localScore = new Scoreboard(), localRoster = ""; // score on this machine, for the same players
 const scoreboard = () => (room ? room.score : localScore); // a room keeps its own
@@ -192,7 +192,7 @@ function renderScore(node, players) {
     ? [name(seated[0]), " ", wins(seated[0]), " – ", wins(seated[1]), " ", name(seated[1])]
     : seated.sort((a, b) => score.of(b) - score.of(a))
       .flatMap((p, i) => [i ? " · " : "", name(p), " ", wins(p)]);
-  node.replaceChildren(el("small", `Tỉ số sau ${score.played} ván`), ...line);
+  node.replaceChildren(el("small", `Tỉ số sau ${score.played} lượt`), ...line);
 }
 
 // Words per player in every round of the finished game, shown if it had more than one round
@@ -533,7 +533,7 @@ function renderLobby() {
   const isHost = room.hostId === room.id;
   $("members").replaceChildren(...[...room.members].map(([id, name]) =>
     el("li", name + (id === room.id ? " (bạn)" : "") + (id === room.hostId ? " – chủ phòng" : "")
-      + (room.score.played ? ` · thắng ${room.score.of({ id })} ván` : ""), `c${room.colors.get(id)}`)));
+      + (room.score.played ? ` · ${room.score.of({ id })} điểm` : ""), `c${room.colors.get(id)}`)));
   $("letters-field").hidden = $("room-start").hidden = !isHost;
   $("lobby-status").textContent = room.members.size < 2 ? "Đang chờ người khác vào phòng…"
     : isHost ? "" : `Đang chờ ${room.members.get(room.hostId)} bắt đầu…`;
@@ -559,18 +559,12 @@ function scrollChat() {
 function addChat(event) {
   const name = room.members.get(event.id), color = room.colors.get(event.id);
   const line = el("li", null, `c${color}`);
-  const quoted = chats.get(event.reply);
-  if (quoted) {
-    const quote = el("button", null, `quote c${quoted.color}`);
-    quote.type = "button";
-    quote.title = "Xem tin được trả lời";
-    quote.append(el("strong", `↪ ${quoted.name}: `), quoted.text);
-    quote.onclick = () => showMessage(quoted.line);
-    line.append(quote);
-  }
   line.append(el("strong", `${name}: `), event.text); // inserted as text, never as HTML
+  // A reply sits indented under the message it answers, replies to a reply stay in that same thread
+  const answered = chats.get(event.reply)?.thread;
+  const thread = answered?.isConnected ? answered : line; // the old message may have been dropped
   if (event.n) {
-    chats.set(event.n, { name, color, text: event.text, line });
+    chats.set(event.n, { name, color, text: event.text, thread });
     const reply = el("button", "↩", "reply");
     reply.type = "button";
     reply.title = "Trả lời";
@@ -578,7 +572,11 @@ function addChat(event) {
     reply.onclick = () => { setReply(event.n); $("chat-text").focus(); };
     line.append(" ", reply);
   }
-  $("chat-log").append(line);
+  if (thread !== line) {
+    const replies = thread.querySelector("ul") || thread.appendChild(el("ul"));
+    replies.append(line);
+  }
+  $("chat-log").append(thread); // a thread with a new reply moves down, so nobody misses it
   while ($("chat-log").children.length > 100) $("chat-log").firstChild.remove();
   scrollChat();
 }
@@ -591,12 +589,6 @@ function setReply(number) {
   if (!quoted) return $("reply-to").replaceChildren();
   $("reply-to").className = `c${quoted.color}`;
   $("reply-to").replaceChildren("Trả lời ", el("strong", `${quoted.name}: `), quoted.text);
-}
-
-function showMessage(line) {
-  if (!line.isConnected) return; // too old, already dropped from the list
-  line.scrollIntoView({ block: "nearest" });
-  line.animate([{ background: "var(--btn-hi)" }, { background: "transparent" }], 1200);
 }
 
 async function sendChat(event) {
@@ -708,11 +700,14 @@ async function applyEvent(event) {
       : [...drawn, ...[...room.members.keys()].filter((id) => !drawn.includes(id))];
     const rounds = event.next
       ? [...game.rounds, new Map(game.players.map((p) => [Scoreboard.keyOf(p), p.score]))] : [];
+    // the round that is cut short goes to whoever gave its last word
+    const scorer = event.next ? room.score.addRound(game) : null;
     startGame(event, ids.map((id) => ({
       id, name: room.members.get(id), you: id === room.id, color: room.colors.get(id),
     })), rounds);
     if (event.next) {
-      $("chat-log").append(el("li", `— Chủ phòng mở lượt ${rounds.length + 1} —`, "note"));
+      const point = scorer ? ` ${scorer.name} được 1 điểm.` : " Lượt trước không ai được điểm.";
+      $("chat-log").append(el("li", `— Chủ phòng mở lượt ${rounds.length + 1}.${point} —`, "note"));
       scrollChat();
     }
   } else if (isTurn && event.type === "word") {
