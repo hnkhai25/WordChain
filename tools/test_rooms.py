@@ -40,6 +40,12 @@ class RoomsTest(unittest.TestCase):
         for bad in ("cá", "", None, 5):
             self.assertEqual(self.status(self.rooms.act, self.code, self.a["token"], {"type": "start", "word": bad}), 400)
 
+    def test_next_round(self):
+        self.rooms.act(self.code, self.a["token"], {"type": "start", "letters": "ch", "next": True})
+        self.assertIs(self.events(self.b, 2)[0]["next"], True)
+        self.rooms.act(self.code, self.a["token"], {"type": "start", "letters": "ch", "next": "yes"})
+        self.assertNotIn("next", self.events(self.b, 3)[0])
+
     def test_turn_order_is_random(self):
         for _ in range(60):
             self.rooms.act(self.code, self.a["token"], {"type": "start", "letters": "ch"})
@@ -110,7 +116,7 @@ class RoomsTest(unittest.TestCase):
             self.rooms.act(self.code, who["token"], {"type": "chat", "text": text})
 
         say(self.b, "  chào \n cả   nhà ")
-        self.assertEqual(self.events(self.a)[-1], {"type": "chat", "id": 2, "text": "chào cả nhà"})
+        self.assertEqual(self.events(self.a)[-1], {"type": "chat", "id": 2, "text": "chào cả nhà", "n": 1})
         self.assertEqual(self.status(say, self.b, "liên tục"), 429)
         say(self.a, "x" * 500)  # others are not blocked by it
         self.assertEqual(len(self.events(self.a)[-1]["text"]), 200)
@@ -118,6 +124,13 @@ class RoomsTest(unittest.TestCase):
         for text in ("   ", None, 5, "\ud800"):
             self.assertEqual(self.status(say, self.b, text), 400)
         say(self.b, "tiếp")
+        for number, bad in enumerate((None, 0, 99, "1", True)):
+            self.now = 2 + number
+            self.rooms.act(self.code, self.a["token"], {"type": "chat", "text": "?", "reply": bad})
+            self.assertNotIn("reply", self.events(self.a)[-1])
+        self.now = 10
+        self.rooms.act(self.code, self.a["token"], {"type": "chat", "text": "chào B", "reply": 1})
+        self.assertEqual(self.events(self.b)[-1]["reply"], 1)
 
     def test_listing(self):
         def act(who, **action):

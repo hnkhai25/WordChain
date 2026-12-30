@@ -246,6 +246,13 @@ export class Scoreboard {
   }
 }
 
+// Turn order of a new round inside the same game: the turn passes on to the player after `turn`,
+// whoever has left is skipped and newcomers go last. order: ids, members: Map or Set of ids in the room.
+export function nextRoundOrder(order, turn, members) {
+  const rotated = [...order.slice(turn + 1), ...order.slice(0, turn + 1)];
+  return [...rotated.filter((id) => members.has(id)), ...[...members.keys()].filter((id) => !order.includes(id))];
+}
+
 // Word chain: each word starts with the last syllable of the one before it.
 // A dead end is not the end: whoever cannot continue gives up, the next player gets the same syllable.
 export class ChainGame extends Game {

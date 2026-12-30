@@ -120,12 +120,15 @@
       <div class="row">
         <button type="button" id="give-up" form="answer">Bí rồi, chịu thua</button>
         <button type="button" id="leave">Ván mới</button>
+        <button type="button" id="next-round" hidden>Đổi từ mới</button>
       </div>
+      <div class="rounds" hidden></div>
     </div>
     <div class="side" id="left"></div>
     <div class="side" id="right"></div>
     <div id="chat" hidden>
       <ol id="chat-log" aria-live="polite" aria-label="Tin nhắn trong phòng"></ol>
+      <p id="reply-bar" hidden><span id="reply-to"></span><button type="button" id="reply-cancel" aria-label="Bỏ trả lời" title="Bỏ trả lời (Esc)">✕</button></p>
       <form id="chat-form" autocomplete="off">
         <input id="chat-text" maxlength="200" placeholder="Nói gì cho vui…" aria-label="Tin nhắn">
         <button type="button" id="react-toggle" aria-label="Thả cảm xúc" title="Thả cảm xúc" hidden><svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="5" y="0" width="6" height="1" fill="#2a1a30"/><rect x="3" y="1" width="10" height="1" fill="#2a1a30"/><rect x="2" y="2" width="12" height="1" fill="#2a1a30"/><rect x="1" y="3" width="14" height="2" fill="#2a1a30"/><rect x="0" y="5" width="16" height="6" fill="#2a1a30"/><rect x="1" y="11" width="14" height="2" fill="#2a1a30"/><rect x="2" y="13" width="12" height="1" fill="#2a1a30"/><rect x="3" y="14" width="10" height="1" fill="#2a1a30"/><rect x="5" y="15" width="6" height="1" fill="#2a1a30"/><rect x="5" y="1" width="6" height="1" fill="#ffd23f"/><rect x="3" y="2" width="10" height="1" fill="#ffd23f"/><rect x="2" y="3" width="12" height="2" fill="#ffd23f"/><rect x="1" y="5" width="14" height="6" fill="#ffd23f"/><rect x="2" y="11" width="12" height="2" fill="#ffd23f"/><rect x="3" y="13" width="10" height="1" fill="#ffd23f"/><rect x="5" y="14" width="6" height="1" fill="#ffd23f"/><rect x="4" y="3" width="3" height="1" fill="#fff0b8"/><rect x="3" y="4" width="2" height="1" fill="#fff0b8"/><rect x="4" y="5" width="2" height="3" fill="#2a1a30"/><rect x="10" y="5" width="2" height="3" fill="#2a1a30"/><rect x="3" y="9" width="10" height="1" fill="#2a1a30"/><rect x="4" y="10" width="8" height="2" fill="#2a1a30"/><rect x="6" y="12" width="4" height="1" fill="#2a1a30"/><rect x="6" y="11" width="4" height="1" fill="#ff6b6b"/><rect x="5" y="10" width="6" height="1" fill="#ffffff"/></svg></button>
@@ -138,6 +141,7 @@
     <h2 id="verdict" tabindex="-1"></h2>
     <p id="summary" class="note"></p>
     <p id="result-score" class="score" hidden></p>
+    <div class="rounds" hidden></div>
     <ul id="faces"></ul>
     <div class="row">
       <button class="primary" id="again">Chơi ván mới</button>

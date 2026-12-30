@@ -149,6 +149,8 @@ class Rooms:
                     if not isinstance(letters, str) or len(letters) != 2 or not letters.isalpha():
                         raise RoomError(400)
                     event["letters"] = letters.lower()
+                if action.get("next") is True:  # a new round within the game: the browsers pass the turn on
+                    event["next"] = True
                 # The server draws the order so every machine sees the same one
                 ids = [m["id"] for m in room["members"].values()]
                 event["order"] = random.sample(ids, len(ids))
@@ -159,6 +161,10 @@ class Rooms:
                 if not event["text"]:
                     raise RoomError(400)
                 self._limit(room, member, "chats", MAX_CHAT)
+                event["n"] = room["chats"]  # message number, what a reply points at
+                reply = action.get("reply")
+                if type(reply) is int and 0 < reply < event["n"]:  # only earlier messages
+                    event["reply"] = reply
             elif kind == "react":
                 what, to = action.get("what"), action.get("to")
                 if what in THROWS:

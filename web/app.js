@@ -1,5 +1,5 @@
 import {
-  ChainGame, Game, Scoreboard, buildDictionary, buildMisspellings, candidates, followers, groupOf, initialsOf, isKnown, shuffle,
+  ChainGame, Game, Scoreboard, buildDictionary, buildMisspellings, candidates, followers, groupOf, initialsOf, isKnown, nextRoundOrder, shuffle,
   suggestLetters, suggestStart, tidy, wordKey, wordList as parseList,
 } from "./logic.js";
 import { isOnWiki } from "./wiki.js";
@@ -16,6 +16,8 @@ let room = null; // not null while in a networked room
 let replaying = false; // no sounds while replaying old room events
 let listTimer, listShown; // open room list
 let lookup = 0; // bumped to ignore late Wikipedia results
+const chats = new Map(); // message number -> { name, color, text, line }, to quote in replies
+let replyTo = null; // number of the message being replied to
 let localScore = new Scoreboard(), localRoster = ""; // score on this machine, for the same players
 const scoreboard = () => (room ? room.score : localScore); // a room keeps its own
 
@@ -128,8 +130,14 @@ function submitSetup() {
   startGame(chosenStart(), shuffle(players.map((p, color) => ({ ...p, color }))));
 }
 
-function startGame({ word, letters }, players) {
+// rounds: words per player in the earlier rounds of this game, one Map per round
+function startGame({ word, letters }, players, rounds = []) {
   game = word ? new ChainGame(dict, word, players) : new Game(dict, letters, players);
+  game.rounds = rounds;
+  // the host may move on when the players are stuck
+  $("next-round").hidden = !(room && room.hostId === room.id);
+  $("next-round").disabled = false;
+  $("next-round").textContent = word ? "Đổi từ mới" : "Đổi chữ mới";
   $("tiles").hidden = !!game.chain;
   $("chain").hidden = !game.chain;
   $("tile1").textContent = game.letters[0] || "";
@@ -187,6 +195,33 @@ function renderScore(node, players) {
   node.replaceChildren(el("small", `Tỉ số sau ${score.played} ván`), ...line);
 }
 
+// Words per player in every round of this game, shown once a second round has begun
+function renderRounds() {
+  const rounds = game.rounds.length
+    ? [...game.rounds, new Map(game.players.map((p) => [Scoreboard.keyOf(p), p.score]))] : [];
+  const first = Math.max(0, rounds.length - 5); // only the latest rounds fit
+  const total = (p) => rounds.reduce((sum, r) => sum + (r.get(Scoreboard.keyOf(p)) || 0), 0);
+  for (const box of document.querySelectorAll(".rounds")) {
+    box.hidden = !rounds.length;
+    if (!rounds.length) continue;
+    const row = (cells) => {
+      const tr = el("tr");
+      tr.append(...cells);
+      return tr;
+    };
+    const head = row([el("th", "Tỉ số"), ...rounds.slice(first).map((_, i) => el("th", `Lượt ${first + i + 1}`)),
+      el("th", "Tổng")]);
+    const body = [...game.players].sort((a, b) => total(b) - total(a)).map((p) => row([
+      el("td", p.name, `c${p.color}`),
+      ...rounds.slice(first).map((r) => el("td", r.get(Scoreboard.keyOf(p)) ?? "–")),
+      el("td", total(p)),
+    ]));
+    const table = el("table");
+    table.append(head, ...body);
+    box.replaceChildren(table);
+  }
+}
+
 // ---------- During a game ----------
 
 function sfx(name) {
@@ -212,6 +247,7 @@ function nextTurn() {
   const { current } = game;
   const mine = isMine(current);
   renderCards();
+  renderRounds();
   if (game.chain) {
     $("chain-head").textContent = game.last.split(" ")[0];
     $("chain-next").textContent = game.syllable;
@@ -229,7 +265,7 @@ function nextTurn() {
   $("word").value = "";
   setInputs(mine);
   if (current.bot) botTimer = setTimeout(botTurn, 900);
-  else if (mine && !$("chat-text").value) $("word").focus(); // do not take focus from a half-typed chat message
+  else if (mine && !$("chat-text").value && !replyTo) $("word").focus(); // do not take focus from a half-typed chat message
   if (mine) sfx("turn");
 }
 
@@ -334,6 +370,7 @@ function showResult() {
   if (room && !replaying && room.hostId === room.id) room.send({ type: "end" }).catch(() => {});
   scoreboard().add(game); // runs once per game, also while a room is replayed after a reload
   renderScore($("result-score"), game.players);
+  renderRounds();
   const [winner] = game.winners;
   $("verdict").textContent = winner.bot ? "Máy thắng rồi!"
     : winner.you ? "Bạn là Vua Tiếng Việt!" : `${winner.name} là Vua Tiếng Việt!`;
@@ -457,6 +494,8 @@ function closeRoom() {
   $("chat").hidden = true;
   closeReactions();
   $("chat-log").replaceChildren();
+  chats.clear();
+  setReply(null);
   $("chat-text").value = "";
   $("code").value = "";
   $("setup").prepend($("letters-field"));
@@ -518,12 +557,45 @@ function scrollChat() {
   $("chat-log").scrollTop = $("chat-log").scrollHeight;
 }
 
-function addChat(name, text, color) {
+function addChat(event) {
+  const name = room.members.get(event.id), color = room.colors.get(event.id);
   const line = el("li", null, `c${color}`);
-  line.append(el("strong", `${name}: `), text); // inserted as text, never as HTML
+  const quoted = chats.get(event.reply);
+  if (quoted) {
+    const quote = el("button", null, `quote c${quoted.color}`);
+    quote.type = "button";
+    quote.title = "Xem tin được trả lời";
+    quote.append(el("strong", `↪ ${quoted.name}: `), quoted.text);
+    quote.onclick = () => showMessage(quoted.line);
+    line.append(quote);
+  }
+  line.append(el("strong", `${name}: `), event.text); // inserted as text, never as HTML
+  if (event.n) {
+    chats.set(event.n, { name, color, text: event.text, line });
+    const reply = el("button", "Trả lời", "reply");
+    reply.type = "button";
+    reply.onclick = () => { setReply(event.n); $("chat-text").focus(); };
+    line.append(" ", reply);
+  }
   $("chat-log").append(line);
   while ($("chat-log").children.length > 100) $("chat-log").firstChild.remove();
   scrollChat();
+}
+
+// Show which message the next one replies to, or nothing
+function setReply(number) {
+  replyTo = number;
+  const quoted = chats.get(number);
+  $("reply-bar").hidden = !quoted;
+  if (!quoted) return $("reply-to").replaceChildren();
+  $("reply-to").className = `c${quoted.color}`;
+  $("reply-to").replaceChildren("Trả lời ", el("strong", `${quoted.name}: `), quoted.text);
+}
+
+function showMessage(line) {
+  if (!line.isConnected) return; // too old, already dropped from the list
+  line.scrollIntoView({ block: "nearest" });
+  line.animate([{ background: "var(--btn-hi)" }, { background: "transparent" }], 1200);
 }
 
 async function sendChat(event) {
@@ -532,10 +604,15 @@ async function sendChat(event) {
   const text = input.value.trim();
   if (!text || !room) return;
   input.value = "";
+  const reply = replyTo;
+  setReply(null);
   try {
-    await room.send({ type: "chat", text });
+    await room.send({ type: "chat", text, reply });
   } catch {
-    if (room && !input.value) input.value = text; // put it back so it can be sent again
+    if (room && !input.value) { // put it back so it can be sent again
+      input.value = text;
+      setReply(reply);
+    }
   }
 }
 
@@ -609,7 +686,7 @@ async function applyEvent(event) {
   } else if (event.type === "react") {
     if (!replaying) showReaction(event); // not replayed after a reload
   } else if (event.type === "chat") {
-    addChat(room.members.get(event.id), event.text, room.colors.get(event.id));
+    addChat(event);
   } else if (event.type === "leave") {
     room.members.delete(event.id);
     room.colors.delete(event.id);
@@ -619,16 +696,24 @@ async function applyEvent(event) {
       else renderCards();
     }
   } else if (event.type === "start") {
-    if (playing || event.id !== room.hostId || room.members.size < 2) return;
+    // "next" moves a running game on to a new round, any other start needs no game running
+    if (Boolean(event.next) !== Boolean(playing) || event.id !== room.hostId || room.members.size < 2) return;
     const current = room;
     const fresh = await loadDictionary(); // so every machine uses the same dictionary
     if (room !== current) return;
     dict = fresh;
     const drawn = (event.order || []).filter((id) => room.members.has(id));
-    const ids = [...drawn, ...[...room.members.keys()].filter((id) => !drawn.includes(id))];
+    const ids = event.next ? nextRoundOrder(game.players.map((p) => p.id), game.turn, room.members)
+      : [...drawn, ...[...room.members.keys()].filter((id) => !drawn.includes(id))];
+    const rounds = event.next
+      ? [...game.rounds, new Map(game.players.map((p) => [Scoreboard.keyOf(p), p.score]))] : [];
     startGame(event, ids.map((id) => ({
       id, name: room.members.get(id), you: id === room.id, color: room.colors.get(id),
-    })));
+    })), rounds);
+    if (event.next) {
+      $("chat-log").append(el("li", `— Chủ phòng mở lượt ${rounds.length + 1} —`, "note"));
+      scrollChat();
+    }
   } else if (isTurn && event.type === "word") {
     applyWord(event.word);
   } else if (isTurn && event.type === "giveup") {
@@ -707,6 +792,18 @@ $("accept").onclick = () => acceptWord(tidy($("word").value));
 $("word").oninput = hideUnknown;
 $("give-up").onclick = giveUp;
 $("room-start").onclick = () => room.send({ type: "start", ...chosenStart() }).catch(() => {});
+$("next-round").onclick = async () => {
+  if (!confirm("Bỏ lượt này và bắt đầu lượt mới cho mọi người?")) return;
+  const start = game.chain ? { word: suggestStart(dict, game.start) }
+    : { letters: suggestLetters(dict, selected("group"), game.letters) };
+  $("next-round").disabled = true; // a double click would skip a round
+  try {
+    await room.send({ type: "start", next: true, ...start });
+  } catch {
+    $("next-round").disabled = false;
+    $("error").textContent = "Không gửi được, hãy thử lại.";
+  }
+};
 $("room-leave").onclick = () => { if (!closesRoomForOthers() || confirm(HOST_WARNING)) leaveRoom(); };
 addEventListener("pagehide", () => room?.away());
 $("chat-form").onsubmit = sendChat;
@@ -715,7 +812,8 @@ $("react-toggle").onclick = () => openReactions($("chat"));
 document.addEventListener("pointerdown", (e) => {
   if (!e.target.closest(".react-pop, .player, #react-toggle")) closeReactions();
 });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeReactions(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeReactions(); setReply(null); } });
+$("reply-cancel").onclick = () => { setReply(null); $("chat-text").focus(); };
 $("again").onclick = () => (room ? (suggest(), showLobby()) : newGame());
 $("leave").onclick = () => {
   if (room) {

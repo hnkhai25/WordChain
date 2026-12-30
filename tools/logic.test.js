@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  ChainGame, Game, Scoreboard, buildDictionary, buildMisspellings, candidates, followers, groupOf, hasFunctionWord, initialsOf, isKnown,
+  ChainGame, Game, Scoreboard, buildDictionary, buildMisspellings, candidates, followers, groupOf, hasFunctionWord, initialsOf, isKnown, nextRoundOrder,
   suggestLetters, suggestStart, wordKey, wordList,
 } from "../web/logic.js";
 import { hasPhrase, isOnWiki } from "../web/wiki.js";
@@ -214,4 +214,10 @@ test("từ tục trong vulgar.txt không có trong từ điển khi chơi", () =
   assert.ok(banned.size > 40);
   for (const key of banned) assert.ok(!d.words.has(key), key);
   assert.ok(isKnown(d, "hiếp dâm")); // formal words stay
+});
+
+test("lượt mới: người kế tiếp đi trước, người rời phòng bị bỏ, người mới vào xếp cuối", () => {
+  assert.deepEqual(nextRoundOrder([3, 1, 2], 0, new Set([1, 2, 3])), [1, 2, 3]);
+  assert.deepEqual(nextRoundOrder([3, 1, 2], 2, new Set([1, 2, 3])), [3, 1, 2]);
+  assert.deepEqual(nextRoundOrder([3, 1, 2], 0, new Set([2, 3, 4])), [2, 3, 4]);
 });
