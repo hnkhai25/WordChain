@@ -10,7 +10,7 @@ import "./scene.js";
 import "./snow.js";
 
 const $ = (id) => document.getElementById(id);
-const MAX_PLAYERS = 6;
+const MAX_PLAYERS = 8;
 let dict, game, botTimer;
 let room = null; // not null while in a networked room
 let replaying = false; // no sounds while replaying old room events
@@ -375,7 +375,7 @@ function renderRooms(rooms) {
   listShown = data;
   const items = rooms.map((r) => {
     const info = el("div", `Phòng của ${r.host}`);
-    info.append(el("small", `${r.code} · ${r.players}/6 người · ${r.playing ? "đang chơi" : "đang chờ"}`));
+    info.append(el("small", `${r.code} · ${r.players}/8 người · ${r.playing ? "đang chơi" : "đang chờ"}`));
     const button = el("button", r.full ? "Đầy" : r.playing ? "Vào xem" : "Vào");
     button.type = "button";
     button.disabled = r.full;
@@ -417,7 +417,7 @@ async function enterRoom(code = $("code").value.trim().toUpperCase()) {
     openRoom(await Room.enter(code, name));
   } catch (err) {
     $("room-error").textContent = [404, 410].includes(err.status) ? "Không có phòng này, hãy kiểm tra lại mã."
-      : err.status === 409 ? "Phòng đã đủ 6 người." : "Không vào được phòng, hãy thử lại.";
+      : err.status === 409 ? "Phòng đã đủ 8 người." : "Không vào được phòng, hãy thử lại.";
     listShown = null; // redraw so the button can be clicked again
     refreshRooms();
   }
@@ -605,7 +605,7 @@ async function applyEvent(event) {
   if (event.type === "join") {
     room.members.set(event.id, event.name);
     const taken = new Set(room.colors.values());
-    room.colors.set(event.id, [0, 1, 2, 3, 4, 5].find((color) => !taken.has(color)));
+    room.colors.set(event.id, [0, 1, 2, 3, 4, 5, 6, 7].find((color) => !taken.has(color)));
   } else if (event.type === "react") {
     if (!replaying) showReaction(event); // not replayed after a reload
   } else if (event.type === "chat") {

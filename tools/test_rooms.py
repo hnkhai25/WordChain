@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from rooms import AWAY_GRACE, MEMBER_TIMEOUT, RoomError, Rooms
+from rooms import AWAY_GRACE, MAX_MEMBERS, MEMBER_TIMEOUT, RoomError, Rooms
 
 
 class RoomsTest(unittest.TestCase):
@@ -50,7 +50,7 @@ class RoomsTest(unittest.TestCase):
         self.assertEqual(self.status(self.rooms.events, self.code, "sai", 0), 403)
         for action in ({"type": "word", "word": "một"}, {"type": "word"}, {"type": "start", "letters": "c"}, {}):
             self.assertEqual(self.status(self.rooms.act, self.code, self.a["token"], action), 400)
-        for _ in range(4):
+        for _ in range(MAX_MEMBERS - 2):
             self.rooms.join(self.code, "x")
         self.assertEqual(self.status(self.rooms.join, self.code, "x"), 409)
 

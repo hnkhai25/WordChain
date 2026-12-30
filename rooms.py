@@ -11,7 +11,7 @@ import threading
 import time
 import unicodedata
 
-MAX_MEMBERS = 6
+MAX_MEMBERS = 8
 MAX_ROOMS = 50
 MEMBER_TIMEOUT = 75  # seconds; a background tab may poll only once a minute
 ROOM_TIMEOUT = 600

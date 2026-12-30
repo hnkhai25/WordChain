@@ -23,8 +23,8 @@ Both use the same dictionary and work in every mode below.
 ## Game modes
 
 - **Against the computer:** the computer knows up to 6 words on Easy, 15 on Medium, and the whole dictionary on Hard.
-- **Friends on one computer:** 2 to 6 players take turns at the same keyboard. A game ends only when all but one have given up; the last player left wins.
-- **Friends on different devices:** 2 to 6 players join a room and share one game, each on their own screen, with a chat box under the board. Click your own card to send a reaction, or another player's card to throw a tomato (or an egg, a snowball, a flower, a shoe) at them.
+- **Friends on one computer:** 2 to 8 players take turns at the same keyboard. A game ends only when all but one have given up; the last player left wins.
+- **Friends on different devices:** 2 to 8 players join a room and share one game, each on their own screen, with a chat box under the board. Click your own card to send a reaction, or another player's card to throw a tomato (or an egg, a snowball, a flower, a shoe) at them.
 
 You can type the two letters yourself or let the game suggest a pair. Suggestions come from the group you pick, based on how many dictionary words the pair has: easy (200 or more), medium (100–199) or hard (under 100). Only pairs with at least 5 common words are suggested. The group of the current pair is shown during the game. At the end, the game lists the dictionary words nobody used. When you play several games in a row, it also keeps score: the number of games each player has won. The score starts again when the players or the computer's level change, when you reload a local game, or when you leave a room.
 
