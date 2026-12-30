@@ -227,7 +227,7 @@ summary { cursor: pointer; font-size: 26px; }
   #play:has(#chat:not([hidden])) { row-gap: 24px; }
   #play:has(#chat:not([hidden])) #board { padding: 22px 24px 20px; }
   #play:has(#chat:not([hidden])) #board .tile { width: 76px; height: 76px; font-size: 60px; }
-  #play:has(#chat:not([hidden])) #chain .tile { height: 76px; font-size: 44px; }
+  #play:has(#chat:not([hidden])) #chain .tile { width: auto; height: 76px; font-size: 44px; } /* wide enough for a whole syllable */
   #play:has(#chat:not([hidden])) #chain-head { font-size: 36px; }
   #play:has(#chat:not([hidden])) #group { margin-top: 8px; }
   #play:has(#chat:not([hidden])) #score { margin-bottom: 6px; font-size: 22px; }
