@@ -31,9 +31,14 @@ main:has(#play:not([hidden])) h1 { font-size: 32px; margin-bottom: 14px; }
 .square.selected .piece { animation: held .5s ease-in-out infinite alternate; filter: drop-shadow(0 6px 0 rgb(16 23 70 / .35)); }
 @keyframes held { from { translate: 0 -7%; scale: 1.08; } to { translate: 0 -14%; scale: 1.13; } }
 .square .piece.moving { position: relative; z-index: 2; filter: drop-shadow(0 5px 0 rgb(16 23 70 / .3)); }
-.square .piece.ghost { position: absolute; left: 3%; top: 3%; z-index: 1; }
+/* A captured piece: two halves lying on the attacker until the cut throws them off */
+.square .piece.ghost { position: absolute; left: 3%; top: 3%; z-index: 3; }
+.square .piece.upper { clip-path: polygon(0 0, 100% 0, 100% 22%, 0 78%); }
+.square .piece.lower { clip-path: polygon(0 78%, 100% 22%, 100% 100%, 0 100%); }
+.blade, .spark { position: absolute; z-index: 5; opacity: 0; pointer-events: none; }
+.blade { left: -55%; top: 43%; width: 210%; height: 14%; border-radius: 50%; background: linear-gradient(90deg, transparent, #ffd76a 20%, #fff 55%, #ffd76a 85%, transparent); box-shadow: 0 0 10px 2px #fff1b8; }
+.spark { left: 50%; top: 48%; width: 22%; height: 4%; transform-origin: 0 50%; border-radius: 2px; background: #fff3c4; box-shadow: 0 0 4px #ffb03a; }
 .square .piece.fallen { transform: rotate(90deg); }
-.chip { position: absolute; z-index: 3; left: 45%; top: 45%; width: 10%; height: 10%; opacity: 0; pointer-events: none; }
 /* the dot and the ring leave ::before and ::after free for the coordinates */
 .square.target { background-image: linear-gradient(rgb(28 47 94 / .5), rgb(28 47 94 / .5)); background-size: 26% 26%; background-position: center; background-repeat: no-repeat; animation: dot .16s ease-out; }
 @keyframes dot { from { background-size: 0 0; } }
@@ -42,7 +47,16 @@ main:has(#play:not([hidden])) h1 { font-size: 32px; margin-bottom: 14px; }
 .square::before { content: attr(data-rank); left: 2px; top: 1px; }
 .square::after { content: attr(data-file); right: 2px; bottom: 1px; }
 
-#promotion { position: absolute; z-index: 2; inset: 0; display: flex; justify-content: center; align-items: center; gap: 18px; background: rgb(12 17 46 / .6); }
+/* Arrows for working out moves, over the pieces and out of the mouse's way */
+.arrows { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 6; pointer-events: none; opacity: .85; }
+.arrows .shaft { fill: none; stroke: #12a15a; stroke-width: .17; stroke-linejoin: round; stroke-linecap: round; }
+.arrows .head { fill: #12a15a; }
+.arrows .ring { fill: none; stroke: #12a15a; stroke-width: .09; }
+#squares.drawing { cursor: crosshair; touch-action: none; }
+#squares.drawing .square { cursor: crosshair; }
+#arrow-mode[aria-pressed=true] { background: #12a15a; color: #fff; --top: #4cd08c; --bottom: #0b7640; }
+
+#promotion { position: absolute; z-index: 7; inset: 0; display: flex; justify-content: center; align-items: center; gap: 18px; background: rgb(12 17 46 / .6); }
 #promotion button { width: 20%; aspect-ratio: 1; padding: 6px; }
 #promotion .piece { width: 100%; height: 100%; }
 #promotion button { animation: pop .22s ease-out backwards; }
@@ -56,7 +70,13 @@ main:has(#play:not([hidden])) h1 { font-size: 32px; margin-bottom: 14px; }
 .player .react-open { margin-left: 0; }
 .player.winner { outline: 4px solid var(--player); outline-offset: 8px; }
 .player > .react-pop { right: 8px; }
-.taken { display: flex; flex-wrap: wrap; align-items: center; min-height: 26px; margin-top: 6px; }
+.foot { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.taken { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; min-height: 28px; }
+.clock { flex: none; min-width: 3.3em; padding: 0 8px; text-align: center; font-size: 38px; line-height: 1.05; font-variant-numeric: tabular-nums; background: var(--lo); }
+.clock.running { background: var(--sel); color: var(--sel-ink); }
+.clock.low { background: #c62f2a; color: #fff; }
+.clock.running.low { animation: hurry .5s steps(2, jump-none) infinite; }
+@keyframes hurry { to { background: #ff6a5f; } }
 .taken .piece { width: 28px; height: 28px; margin-right: -6px; }
 .taken b { margin-left: 10px; font-weight: 400; }
 #sheet { margin: 0; padding: 8px 12px 8px 3.2em; height: 118px; overflow-y: auto; background: var(--panel); box-shadow: 0 0 0 4px var(--edge); font-size: 22px; scrollbar-width: thin; scrollbar-color: var(--btn-hi) transparent; }

@@ -14,6 +14,7 @@ import unicodedata
 
 MAX_MEMBERS = 8
 CHESS_MEMBERS = 2
+MAX_MINUTES = 180  # chess clock of one side, 0 for no limit
 MAX_ROOMS = 50
 SEATS = {"words": MAX_MEMBERS, "chess": CHESS_MEMBERS}  # a room is for one of these games
 SQUARE = re.compile("[a-h][1-8]")
@@ -147,7 +148,7 @@ class Rooms:
             if kind == "leave" and is_host:
                 return self._close(room)
             chess = room.get("game") == "chess"
-            if kind in (("word",) if chess else ("move", "draw")):  # belongs to the other game
+            if kind in (("word",) if chess else ("move", "draw", "flag")):  # belongs to the other game
                 raise RoomError(400)
             event = {"type": kind, "id": player}
             if kind == "move":
@@ -164,8 +165,11 @@ class Rooms:
                 if not event["word"]:
                     raise RoomError(400)
             elif kind == "start":
-                if chess:
-                    pass  # nothing to choose, the order below only picks the colors
+                if chess:  # the order below picks the colors, the host picks the time each side has
+                    minutes = action.get("minutes", 0)
+                    if type(minutes) is not int or not 0 <= minutes <= MAX_MINUTES:
+                        raise RoomError(400)
+                    event["minutes"] = minutes
                 elif "word" in action:  # word chain: the opening word
                     event["word"] = clean_word(action["word"])
                     if not event["word"]:
@@ -204,9 +208,15 @@ class Rooms:
                 event["what"] = what
             elif kind == "leave":
                 del room["members"][token]
-            elif kind not in ("giveup", "draw"):
+            elif kind not in ("giveup", "draw", "flag"):
                 raise RoomError(400)
-            room["events"].append(event)
+            self._log(room, event)
+
+    def _log(self, room, event):
+        """Add an event. In chess it carries the server's time, which every browser runs the clocks on."""
+        if room.get("game") == "chess":
+            event["at"] = round(self.clock(), 3)
+        room["events"].append(event)
 
     def _limit(self, room, member, key, most):
         """Block flooding: CHAT_GAP seconds between one person's messages, at most `most` per room."""
@@ -240,7 +250,7 @@ class Rooms:
         room["next_id"] += 1
         token = secrets.token_urlsafe(16)
         room["members"][token] = {"id": player, "name": name, "seen": self.clock()}
-        room["events"].append({"type": "join", "id": player, "name": name})
+        self._log(room, {"type": "join", "id": player, "name": name})
         return {"code": code, "token": token, "id": player}
 
     def _drop_silent(self, room):
@@ -251,4 +261,4 @@ class Rooms:
                 if token == host:
                     return self._close(room)
                 del room["members"][token]
-                room["events"].append({"type": "leave", "id": member["id"]})
+                self._log(room, {"type": "leave", "id": member["id"]})

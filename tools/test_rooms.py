@@ -181,13 +181,29 @@ class RoomsTest(unittest.TestCase):
         self.rooms.act(code, b["token"], {"type": "draw"})
         self.rooms.act(code, b["token"], {"type": "giveup"})
         start, move, draw, giveup = self.rooms.events(code, a["token"], 2)
+        self.assertEqual([e.pop("at") for e in (start, move, draw, giveup)], [0, 0, 0, 0])
         self.assertEqual(sorted(start.pop("order")), [1, 2])
-        self.assertEqual(start, {"type": "start", "id": 1})
+        self.assertEqual(start, {"type": "start", "id": 1, "minutes": 0})
         self.assertEqual(move, {"type": "move", "id": 1, "from": "e2", "to": "e4"})
         self.assertEqual((draw["type"], giveup["type"]), ("draw", "giveup"))
         for bad in ({"type": "move"}, {"type": "move", "from": "e2", "to": "e9"},
                     {"type": "move", "from": 5, "to": "e4"}, {"type": "word", "word": "con cá"}):
             self.assertEqual(self.status(self.rooms.act, code, a["token"], bad), 400)
+
+    def test_chess_clock(self):
+        a = self.rooms.create("An", "chess")
+        self.now = 5
+        b = self.rooms.join(a["code"], "Bình", "chess")
+        self.now = 7.5
+        self.rooms.act(a["code"], a["token"], {"type": "start", "minutes": 10})
+        self.now = 9
+        self.rooms.act(a["code"], b["token"], {"type": "flag"})
+        start, flag = self.rooms.events(a["code"], a["token"], 2)
+        self.assertEqual((start["minutes"], start["at"], flag["type"], flag["at"]), (10, 7.5, "flag", 9))
+        for bad in (-1, 181, "10", 2.5, True):
+            self.assertEqual(self.status(self.rooms.act, a["code"], a["token"], {"type": "start", "minutes": bad}), 400)
+        self.assertEqual(self.status(self.rooms.act, self.code, self.a["token"], {"type": "flag"}), 400)
+        self.assertNotIn("at", self.events(self.a)[0])  # only chess rooms need the time
 
     def test_rooms_of_one_game(self):
         self.assertEqual(self.status(self.rooms.create, "An", "go"), 400)

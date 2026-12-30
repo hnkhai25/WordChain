@@ -7,7 +7,7 @@ const SOUNDS = {
   wrong: { type: "sawtooth", volume: 0.12, notes: [[196, 0, 0.14], [147, 0.15, 0.25]] },
   // chess: a piece set down, a piece taken, the king attacked
   move: { type: "square", volume: 0.08, notes: [[330, 0, 0.05]] },
-  capture: { type: "square", volume: 0.12, notes: [[247, 0, 0.05], [165, 0.05, 0.11]] },
+  tick: { type: "square", volume: 0.06, notes: [[1200, 0, 0.04]] },
   check: { type: "triangle", volume: 0.3, notes: [[988, 0, 0.09], [988, 0.12, 0.14]] },
 };
 const STORAGE_KEY = "muted";
@@ -50,6 +50,7 @@ export function play(name) {
 // Something landing on a card. Each part: [wave ("noise" or an oscillator type), from Hz, to Hz,
 // start (s), duration (s), volume]. For noise the pitch is the cutoff of a low-pass filter.
 const HITS = {
+  slash: [["noise", 9000, 2000, 0, 0.16, 0.8], ["sawtooth", 2400, 500, 0, 0.09, 0.14], ["sine", 160, 50, 0.1, 0.18, 0.5]],
   tomato: [["noise", 1500, 200, 0, 0.24, 0.6], ["sine", 190, 60, 0, 0.16, 0.45]],
   egg: [["noise", 7000, 4000, 0, 0.04, 0.45], ["noise", 2000, 300, 0.06, 0.2, 0.5]],
   snowball: [["noise", 1400, 200, 0, 0.32, 1]],

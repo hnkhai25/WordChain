@@ -75,3 +75,28 @@ test("score and colors", () => {
   assert.deepEqual(seatPlayers([2, 1], { w: 2, b: 1 }), { w: 1, b: 2 }); // rematch swaps
   assert.deepEqual(seatPlayers([3, 1], { w: 2, b: 1 }), { w: 3, b: 1 }); // new opponent
 });
+
+test("the clock charges the side to move", () => {
+  const match = new ChessMatch(null, { seconds: 60, now: 100 });
+  assert.equal(match.remaining("w", 110), 50);
+  assert.equal(match.remaining("b", 110), 60);
+  assert.ok(match.move("e2", "e4", undefined, 110));
+  assert.equal(match.remaining("w", 130), 50); // stopped while black thinks
+  assert.equal(match.remaining("b", 130), 40);
+  match.resign("b", "resign", 140);
+  assert.deepEqual([match.remaining("w", 999), match.remaining("b", 999)], [50, 30]); // stopped for good
+  assert.equal(new ChessMatch().remaining("w", 5), null);
+});
+
+test("running out of time loses", () => {
+  const match = new ChessMatch(null, { seconds: 60, now: 0 });
+  assert.equal(match.flag(59.9), false);
+  assert.equal(match.move("e2", "e4", undefined, 61), null); // too late
+  assert.deepEqual(match.result, { winner: "b", reason: "time" });
+  assert.equal(match.remaining("w", 61), 0);
+  assert.equal(match.flag(70), false);
+
+  const lone = new ChessMatch("7k/8/8/8/8/8/R7/K7 w - - 0 1", { seconds: 10, now: 0 });
+  assert.equal(lone.flag(10), true);
+  assert.deepEqual(lone.result, { winner: null, reason: "time-material" });
+});

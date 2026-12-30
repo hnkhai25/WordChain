@@ -1,14 +1,17 @@
 // Rules of a two-player chess game. chess.js checks the moves, this adds players, resigning,
-// draw offers and how the game ended. No DOM here, so it can be tested with node.
+// draw offers, the clock and how the game ended. No DOM here, so it can be tested with node.
+// Times are in seconds, on whatever clock the caller uses (the server's in a room).
 import { Chess } from "./vendor/chess.js";
 
 export const VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 export const other = (color) => (color === "w" ? "b" : "w");
 
 export class ChessMatch {
-  // fen is only for tests
-  constructor(fen) {
+  // clock: { seconds each side has, now }, or nothing for a game without time limit. fen is only for tests.
+  constructor(fen, clock) {
     this.chess = fen ? new Chess(fen) : new Chess();
+    this.left = clock?.seconds ? { w: clock.seconds, b: clock.seconds } : null;
+    this.since = clock?.now; // when the clock of the side to move started running
     this.moves = []; // every move made, as chess.js describes it
     this.ended = null; // { winner: "w" | "b" | null, reason }, set by resigning, leaving or agreeing
     this.offer = null; // color that is offering a draw
@@ -43,33 +46,63 @@ export class ChessMatch {
     return this.movesFrom(from).some((m) => m.to === to && m.promotion);
   }
 
+  // Time left for a side, or null without a time limit
+  remaining(color, now) {
+    if (!this.left) return null;
+    const running = !this.over && color === this.turn && now != null ? now - this.since : 0;
+    return Math.max(0, this.left[color] - running);
+  }
+
+  // Take the time used off the side to move
+  charge(now) {
+    if (!this.left || now == null || this.over) return;
+    this.left[this.turn] = this.remaining(this.turn, now);
+    this.since = now;
+  }
+
+  // End the game if the side to move has no time left. Returns true if that just happened.
+  flag(now) {
+    if (this.over || !this.left || this.remaining(this.turn, now) > 0) return false;
+    const rival = other(this.turn);
+    this.charge(now);
+    // a king on its own can never checkmate, so running out of time against it is only a draw
+    const alone = this.chess.board().flat().filter((p) => p?.color === rival).length === 1;
+    this.ended = { winner: alone ? null : rival, reason: alone ? "time-material" : "time" };
+    return true;
+  }
+
   // Returns the move, or null if it is not allowed
-  move(from, to, promotion) {
+  move(from, to, promotion, now) {
+    if (this.flag(now ?? this.since)) return null;
     const found = this.movesFrom(from).find((m) => m.to === to && (!m.promotion || m.promotion === promotion));
     if (!found) return null;
     const mover = this.turn;
+    this.charge(now);
     this.chess.move({ from, to, promotion: found.promotion });
     this.moves.push(found);
     if (this.offer && this.offer !== mover) this.offer = null; // moving on turns the offer down
     return found;
   }
 
-  resign(color, reason = "resign") {
+  resign(color, reason = "resign", now) {
     if (this.over) return false;
+    this.charge(now);
     this.ended = { winner: other(color), reason };
     return true;
   }
 
   // The first call offers a draw, the same call from the other side accepts it
-  offerDraw(color) {
+  offerDraw(color, now) {
     if (this.over || this.offer === color) return false;
-    if (this.offer) this.agreeDraw();
+    if (this.offer) this.agreeDraw(now);
     else this.offer = color;
     return true;
   }
 
-  agreeDraw() {
-    if (!this.over) this.ended = { winner: null, reason: "agreement" };
+  agreeDraw(now) {
+    if (this.over) return;
+    this.charge(now);
+    this.ended = { winner: null, reason: "agreement" };
   }
 
   // Pieces each side has lost, strongest first. Counted from the moves, so promotions do not confuse it.

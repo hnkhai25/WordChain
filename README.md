@@ -51,7 +51,10 @@ Only step 2 needs an internet connection, and it sends the word being checked to
 
 ## Chess (Cờ vua)
 
-The same folder and server also have chess for two people, opened with the "Cờ vua" link on the first screen (or `chess.html`). There is no computer opponent and no clock.
+The same folder and server also have chess for two people, opened with the "Cờ vua" link on the first screen (or `chess.html`). There is no computer opponent.
+
+- **Clock:** each side gets 3, 5, 10 (the default) or 15 minutes, or unlimited time. It runs while that side is to move, and whoever runs out loses (a draw if the other side has only its king left). In a room the host picks the time and the server's clock decides.
+- **Arrows:** to work out moves, drag with the right mouse button from one square to another, or switch on "Mũi tên" and drag (also on touch screens). A right click marks a square, the same stroke again removes it, and a plain click on the board clears them. Only you see your own, except on a shared computer.
 
 - **On one computer:** the two players take turns with the mouse. "Xoay bàn" turns the board around.
 - **On different devices:** create or join a room as described below. A chess room holds two people, with colors drawn at random. Chat, reactions and throwing work as in the word game. When a game ends the host can start the next one, with colors swapped. A player who leaves or closes the page during a game loses it.
@@ -95,9 +98,10 @@ This copies the game to `~/wordchain` on the server and starts it if it is not r
 | `web/logic.js` | Word game rules |
 | `web/app.js` | Word game user interface |
 | `web/chess.html`, `web/chess-app.js`, `web/chess.css` | Chess page |
-| `web/chess-logic.js` | Chess players, results and score on top of the move rules |
+| `web/chess-logic.js` | Chess players, clock, results and score on top of the move rules |
+| `web/chess-arrows.js` | Arrows and marked squares on the chess board |
 | `web/chess-pieces.js` | Chess pieces, drawn in code as vector shapes |
-| `web/chess-effects.js` | How the pieces move, get taken and fall |
+| `web/chess-effects.js` | How the pieces move, get cut in two and fall |
 | `web/vendor/chess.js` | Move rules: [chess.js](https://github.com/jhlywa/chess.js) 1.4.0 by Jeff Hlywa, BSD 2-Clause (`chess.js.LICENSE`) |
 | `web/social.js`, `web/ui.js` | Chat, reactions, room list and corner buttons shared by both games |
 | `web/room.js` | Browser side of the rooms |

@@ -21,6 +21,8 @@ export class Room {
     this.members = new Map(); // id -> name, in join order
     this.colors = new Map(); // id -> color index
     this.seen = 0; // number of events handled
+    this.pollMs = POLL_MS;
+    this.offset = 0; // the server's clock minus this page's
   }
 
   // An empty room code creates a new room.
@@ -34,6 +36,9 @@ export class Room {
     const info = sessionStorage.getItem(storageKey(game));
     return info ? new Room(JSON.parse(info), game) : null;
   }
+
+  // The server's time in seconds, never ahead of it
+  now() { return performance.now() / 1000 + this.offset; }
 
   // Whoever has been in the room longest is the host.
   get hostId() { return this.members.keys().next().value; }
@@ -73,7 +78,8 @@ export class Room {
       if (this.closed) return;
       if ([403, 404, 410].includes(res.status)) return this.handlers.onClosed(res.status);
       if (!res.ok) throw new Error(res.status);
-      const { events } = await res.json();
+      const { events, now } = await res.json();
+      if (now != null) this.offset = now - performance.now() / 1000;
       for (const event of events) {
         if (this.closed) return;
         await this.handlers.onEvent(event, this.live);
@@ -87,7 +93,7 @@ export class Room {
       this.handlers.onOffline(true);
     } finally {
       this.syncing = false;
-      if (!this.closed) this.timer = setTimeout(() => this.sync(), this.again ? 0 : POLL_MS);
+      if (!this.closed) this.timer = setTimeout(() => this.sync(), this.again ? 0 : this.pollMs);
     }
   }
 }

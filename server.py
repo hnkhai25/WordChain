@@ -115,7 +115,8 @@ class Handler(SimpleHTTPRequestHandler):
             return {"rooms": rooms.listing()}
         code = url.path[len("/api/rooms/"):]
         since = int(parse_qs(url.query).get("since", ["0"])[0])
-        return {"events": rooms.events(code, self.headers.get("X-Token"), since)}
+        events = rooms.events(code, self.headers.get("X-Token"), since)
+        return {"events": events, "now": rooms.clock()}  # the time, for the chess clocks
 
     def do_POST(self):
         self.handle_api(self.post)

@@ -1,10 +1,11 @@
 // The chess page: two players, on one machine or each on their own in a room.
+import { createArrows } from "./chess-arrows.js";
 import { ChessMatch, Tally, VALUES, other, seatPlayers } from "./chess-logic.js";
-import { SLIDE_MS, cheer, dropIn, flash, hop, knockOut, shake, topple } from "./chess-effects.js";
+import { SLIDE_MS, cheer, dropIn, flash, hop, shake, slash, topple } from "./chess-effects.js";
 import { PIECE_NAMES, pieceIcon } from "./chess-pieces.js";
 import { floatUp } from "./react.js";
 import { Room } from "./room.js";
-import { play } from "./sound.js";
+import { play, playHit } from "./sound.js";
 import { createSocial } from "./social.js";
 import { $, el, initTools, roomList } from "./ui.js";
 import "./scene.js";
@@ -14,6 +15,7 @@ const SIDE_NAMES = { w: "Trắng", b: "Đen" };
 const DRAWS = {
   stalemate: "hết nước đi mà không bị chiếu", material: "không đủ quân để chiếu hết",
   repetition: "thế cờ lặp lại 3 lần", fifty: "50 nước không ăn quân, không đi tốt", agreement: "hai bên đồng ý",
+  "time-material": "hết giờ nhưng đối phương chỉ còn vua",
 };
 
 let match = null; // the game on the board
@@ -25,6 +27,8 @@ let selected = null; // square of the piece picked up
 let promoting = null; // { from, to } while the pawn's new piece is being chosen
 let sending = false; // waiting for the server to take a move
 let localTally = new Tally(), localNames = "", localSeats = null;
+let warned = 0; // the last second a low clock ticked for
+let flagSent = 0; // when the room was last told that a clock ran out
 const tally = () => (room ? room.tally : localTally);
 const squares = new Map(); // "e4" -> its button
 
@@ -39,6 +43,10 @@ const rooms = roomList({
 });
 
 const mode = () => document.querySelector("input[name=mode]:checked").value;
+const chosenMinutes = () => Number(document.querySelector("input[name=minutes]:checked").value);
+// In a room everyone goes by the server's clock
+const clockNow = () => (room ? room.now() : performance.now() / 1000);
+const arrows = createArrows($("squares"), { flipped: () => flipped });
 
 function show(id) {
   for (const s of ["setup", "lobby", "play"]) $(s).hidden = s !== id;
@@ -64,6 +72,7 @@ function buildBoard() {
       const square = FILES[file] + rank;
       const button = el("button", null, (file + rank) % 2 ? "square dark" : "square light");
       button.type = "button";
+      button.dataset.square = square;
       button.onclick = () => clickSquare(square);
       squares.set(square, button);
     }
@@ -79,7 +88,8 @@ function arrange() {
     button.dataset.file = i >= 56 ? square[0] : "";
     button.dataset.rank = i % 8 === 0 ? square[1] : "";
   });
-  $("squares").replaceChildren(...order.map((square) => squares.get(square)), $("promotion"));
+  $("squares").replaceChildren(...order.map((square) => squares.get(square)), arrows.layer, $("promotion"));
+  arrows.render();
 }
 
 const kingSquare = (color) => [...squares.keys()].find((square) => {
@@ -115,7 +125,7 @@ function renderBoard() {
 }
 
 function clickSquare(square) {
-  if (match.over || sending || promoting || !isMine(match.turn)) return;
+  if (arrows.drawing || match.over || sending || promoting || !isMine(match.turn)) return;
   if (selected && match.movesFrom(selected).some((m) => m.to === square)) {
     const from = selected;
     selected = null;
@@ -150,7 +160,8 @@ function closePromotion() {
 
 async function submitMove(from, to, promotion) {
   if (!room) {
-    if (match.move(from, to, promotion)) afterMove();
+    if (match.move(from, to, promotion, clockNow())) afterMove();
+    else if (match.over) finish(); // the time had just run out
     return;
   }
   renderBoard();
@@ -190,6 +201,7 @@ function statusText() {
     if (!result.winner) return `Hòa: ${DRAWS[result.reason]}`;
     const winner = nameOf(result.winner), loser = nameOf(other(result.winner));
     const how = result.reason === "checkmate" ? "Chiếu hết!"
+      : result.reason === "time" ? `${loser} hết giờ.`
       : result.reason === "left" ? `${loser} đã rời ván.` : `${loser} chịu thua.`;
     return `${how} ${winner} (${SIDE_NAMES[result.winner]}) thắng`;
   }
@@ -197,6 +209,42 @@ function statusText() {
     : `Lượt ${SIDE_NAMES[turn]}: ${nameOf(turn)}`;
   const offer = match.offer ? ` · ${nameOf(match.offer)} xin hòa` : "";
   return who + (match.check ? " · Chiếu!" : "") + offer;
+}
+
+const clockText = (t) => (t < 10 ? t.toFixed(1)
+  : `${Math.floor(Math.ceil(t) / 60)}:${String(Math.ceil(t) % 60).padStart(2, "0")}`);
+
+function renderClocks() {
+  const now = clockNow();
+  for (const side of ["w", "b"]) {
+    const clock = seats[side].time, left = match.remaining(side, now);
+    clock.hidden = left === null;
+    if (left === null) continue;
+    clock.textContent = clockText(left);
+    clock.classList.toggle("running", !match.over && side === match.turn);
+    clock.classList.toggle("low", left <= 20);
+  }
+}
+
+// Runs the countdown, and ends the game when a clock reaches zero
+function tickClocks() {
+  if (!match?.left || match.over || $("play").hidden) return;
+  renderClocks();
+  const now = clockNow(), left = match.remaining(match.turn, now);
+  if (left > 0) {
+    const second = Math.ceil(left);
+    if (second <= 10 && second !== warned && isMine(match.turn)) {
+      warned = second;
+      play("tick");
+    }
+    return;
+  }
+  if (!room) {
+    if (match.flag(now)) finish();
+  } else if (performance.now() - flagSent > 1000) { // the event carries the time, that settles it for everyone
+    flagSent = performance.now();
+    room.send({ type: "flag" }).catch(() => {});
+  }
 }
 
 function renderCards() {
@@ -213,6 +261,7 @@ function renderCards() {
   }
   $("top-player").replaceChildren(seats[flipped ? "w" : "b"].card);
   $("bottom-player").replaceChildren(seats[flipped ? "b" : "w"].card);
+  renderClocks();
 }
 
 function renderSheet() {
@@ -252,8 +301,11 @@ function render() {
 
 // ---------- The game ----------
 
-function startGame(players) {
-  match = new ChessMatch();
+// time: { minutes for each side (0: no limit), at: when the game started }
+function startGame(players, time) {
+  match = new ChessMatch(null, { seconds: time.minutes * 60, now: time.at });
+  warned = 0;
+  arrows.clear();
   seats = players;
   selected = null;
   sending = false;
@@ -265,11 +317,14 @@ function startGame(players) {
   for (const [side, player] of Object.entries(seats)) {
     player.card = el("section");
     player.taken = el("div", null, "taken");
+    player.time = el("div", null, "clock");
+    const foot = el("div", null, "foot");
+    foot.append(player.taken, player.time);
     const title = el("h2");
     title.append(el("span", room && player.you ? `${player.name} (bạn)` : player.name, "name"));
     if (room) social.makeReactive(player.card, title, player);
     title.append(el("small", SIDE_NAMES[side]));
-    player.card.append(title, player.taken);
+    player.card.append(title, foot);
   }
   flipped = !!room && !!seats.b.you; // your own pieces are at the bottom
   arrange();
@@ -292,7 +347,7 @@ function showMove(m) {
   hop(squares.get(m.from), to, m.piece === "n" ? 0.8 : 0.3);
   if (m.captured) {
     const taken = m.flags.includes("e") ? m.to[0] + m.from[1] : m.to; // en passant takes beside the target
-    knockOut(squares.get(taken), m.captured, other(m.color));
+    slash(squares.get(taken), m.captured, other(m.color));
   }
   if (m.flags.includes("k") || m.flags.includes("q")) { // castling: the rook jumps over
     const [from, over] = m.flags.includes("k") ? ["h", "f"] : ["a", "d"];
@@ -304,16 +359,19 @@ function showMove(m) {
 
 function afterMove() {
   selected = null;
+  warned = 0;
   closePromotion();
   renderSheet();
   render();
   if (!replaying) showMove(match.last);
   if (match.over) return finish();
   if (replaying) return;
-  const sound = match.check ? "check" : match.last.captured ? "capture" : "move";
+  const captured = !!match.last.captured;
+  const sound = match.check ? "check" : captured ? null : "move";
   const yours = room && seats[match.turn].you;
   setTimeout(() => { // heard as the piece lands
-    play(sound);
+    if (captured) playHit("slash");
+    if (sound) play(sound);
     if (yours) play("turn");
   }, SLIDE_MS);
 }
@@ -348,7 +406,7 @@ function startLocal() {
   }
   localSeats = seatPlayers([0, 1], localSeats);
   const player = (i) => ({ id: i, key: i, name: names[i], color: i });
-  startGame({ w: player(localSeats.w), b: player(localSeats.b) });
+  startGame({ w: player(localSeats.w), b: player(localSeats.b) }, { minutes: chosenMinutes(), at: clockNow() });
 }
 
 // ---------- Networked rooms ----------
@@ -377,6 +435,8 @@ function openRoom(newRoom) {
   room = newRoom;
   room.tally = new Tally();
   room.seats = null; // { w: id, b: id } of the last game
+  room.pollMs = 400; // the clock runs while a move waits to be fetched
+  $("lobby-time").append($("time-field")); // the host can still change the time there
   match = seats = null;
   showLobby();
   room.listen({
@@ -404,6 +464,8 @@ function closeRoom() {
   $("offline").hidden = true;
   social.reset();
   $("code").value = "";
+  $("online-options").before($("time-field"));
+  updateMode();
   show("setup");
 }
 
@@ -439,7 +501,7 @@ function renderLobby() {
   $("members").replaceChildren(...[...room.members].map(([id, name]) =>
     el("li", name + (id === room.id ? " (bạn)" : "") + (id === room.hostId ? " – chủ phòng" : ""),
       `c${room.colors.get(id)}`)));
-  $("room-start").hidden = !isHost;
+  $("time-field").hidden = $("room-start").hidden = !isHost;
   $("room-start").disabled = room.members.size < 2;
   $("lobby-status").textContent = room.members.size < 2 ? "Đang chờ người chơi thứ hai…"
     : isHost ? "Màu quân được chia ngẫu nhiên." : `Đang chờ ${room.members.get(room.hostId)} bắt đầu…`;
@@ -447,6 +509,8 @@ function renderLobby() {
 
 // Every machine runs the same event sequence, so an event that is not allowed is ignored everywhere.
 function applyEvent(event) {
+  // chess events carry the server's time: any of them can show that a clock had run out before it
+  if (match && !match.over && event.at != null && match.flag(event.at)) finish();
   const playing = !!match && !match.over;
   const side = seats && ["w", "b"].find((s) => seats[s].id === event.id);
   if (event.type === "join") {
@@ -460,7 +524,7 @@ function applyEvent(event) {
   } else if (event.type === "leave") {
     room.members.delete(event.id);
     room.colors.delete(event.id);
-    if (playing && side && match.resign(side, "left")) finish();
+    if (playing && side && match.resign(side, "left", event.at)) finish();
   } else if (event.type === "start") {
     if (playing || event.id !== room.hostId || room.members.size < 2) return;
     const two = [...room.members.keys()]; // a chess room holds no more
@@ -469,16 +533,16 @@ function applyEvent(event) {
     if (room.seats && !two.every((id) => id === room.seats.w || id === room.seats.b)) room.tally = new Tally();
     room.seats = seatPlayers(order.length === 2 ? order : two, room.seats);
     const player = (id) => ({ id, key: id, name: room.members.get(id), you: id === room.id, color: room.colors.get(id) });
-    startGame({ w: player(room.seats.w), b: player(room.seats.b) });
+    startGame({ w: player(room.seats.w), b: player(room.seats.b) }, { minutes: event.minutes || 0, at: event.at });
   } else if (playing && side && event.type === "move") {
-    if (side === match.turn && match.move(event.from, event.to, event.promotion)) {
+    if (side === match.turn && match.move(event.from, event.to, event.promotion, event.at)) {
       if (seats[side].you) sending = false;
       afterMove();
     }
   } else if (playing && side && event.type === "giveup") {
-    if (match.resign(side)) finish();
+    if (match.resign(side, "resign", event.at)) finish();
   } else if (playing && side && event.type === "draw") {
-    if (match.offerDraw(side)) match.over ? finish() : render();
+    if (match.offerDraw(side, event.at)) match.over ? finish() : render();
   }
   if (!$("lobby").hidden) renderLobby();
   else if (match && !$("play").hidden) renderButtons(); // who is in the room may have changed
@@ -492,34 +556,39 @@ buildBoard();
 function updateMode() {
   $("friend-options").hidden = mode() !== "friends";
   $("online-options").hidden = mode() !== "online";
+  // whoever joins by code plays with the host's time
+  $("time-field").hidden = mode() === "online" && $("code").value.trim() !== "";
 }
 for (const radio of document.querySelectorAll("input[name=mode]")) {
   radio.onchange = () => { updateMode(); rooms.refresh(); };
 }
 $("my-name").oninput = () => { $("room-error").textContent = ""; };
+$("code").oninput = updateMode;
 $("setup").onsubmit = (e) => {
   e.preventDefault();
   if (mode() === "online") enterRoom();
   else startLocal();
 };
-$("room-start").onclick = () => room.send({ type: "start" }).catch(() => {});
+const startRoomGame = () => ({ type: "start", minutes: chosenMinutes() });
+$("room-start").onclick = () => room.send(startRoomGame()).catch(() => {});
 $("room-leave").onclick = () => { if (!closesRoomForOthers() || confirm(HOST_WARNING)) leaveRoom(); };
 addEventListener("pagehide", () => room?.away());
 
 $("flip").onclick = () => { flipped = !flipped; arrange(); renderCards(); };
+$("arrow-mode").onclick = () => $("arrow-mode").setAttribute("aria-pressed", arrows.toggle());
 $("resign").onclick = () => {
   const side = mySide() || match.turn;
   if (!confirm(room ? "Chịu thua ván này?" : `${nameOf(side)} (${SIDE_NAMES[side]}) chịu thua?`)) return;
   if (room) return send({ type: "giveup" });
-  if (match.resign(side)) finish();
+  if (match.resign(side, "resign", clockNow())) finish();
 };
 $("draw").onclick = () => {
   if (room) return send({ type: "draw" });
   if (!confirm("Hai bên cùng đồng ý hòa?")) return;
-  match.agreeDraw();
+  match.agreeDraw(clockNow());
   finish();
 };
-$("again").onclick = () => (room ? send({ type: "start" }) : startLocal());
+$("again").onclick = () => (room ? send(startRoomGame()) : startLocal());
 $("leave").onclick = () => {
   if (room) {
     const warning = closesRoomForOthers() ? HOST_WARNING
@@ -532,9 +601,11 @@ $("leave").onclick = () => {
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || !match) return;
   selected = null;
+  arrows.clear();
   closePromotion();
   renderBoard();
 });
+setInterval(tickClocks, 100);
 
 const invited = new URLSearchParams(location.search).get("room");
 if (invited) {

@@ -3,7 +3,6 @@
 import { pieceIcon } from "./chess-pieces.js";
 
 export const SLIDE_MS = 300; // how long a piece takes to land
-const CHIPS = { w: ["#ffffff", "#b9c8ee"], b: ["#7563a6", "#2b2244"] };
 
 const pieceOn = (square) => square.querySelector(".piece:not(.ghost)");
 
@@ -22,26 +21,43 @@ export function hop(from, to, height) {
   ], SLIDE_MS / 0.78).onfinish = () => piece.classList.remove("moving");
 }
 
-// The taken piece waits until it is hit, then tumbles away in a burst of pixels
-export function knockOut(square, type, color) {
-  const ghost = pieceIcon(type, color);
-  ghost.classList.add("ghost");
-  square.append(ghost);
-  ghost.animate([
-    { transform: "none", opacity: 1 },
-    { transform: "translateY(-50%) scale(1.2) rotate(40deg)", opacity: 1, offset: 0.35 },
-    { transform: "translateY(35%) scale(.2) rotate(220deg)", opacity: 0 },
-  ], { delay: SLIDE_MS - 40, duration: 460, fill: "both" }).onfinish = () => ghost.remove();
-  for (let i = 0; i < 12; i++) {
-    const chip = document.createElement("span");
-    chip.className = "chip"; // hidden until its animation starts
-    chip.style.background = CHIPS[color][i % 2];
-    square.append(chip);
-    const angle = (i / 12) * 2 * Math.PI, far = square.clientWidth * (0.55 + Math.random() * 0.55);
-    chip.animate([
+// The taken piece is cut in two as the attacker arrives: a blade flashes across, the halves fall apart
+export function slash(square, type, color) {
+  const hit = SLIDE_MS - 30;
+  const size = square.clientWidth;
+  const add = (node) => {
+    square.append(node);
+    return node;
+  };
+  // [part of the piece above or below the cut, which way it is thrown, how far it turns]
+  for (const [half, dx, dy, turn] of [["upper", -0.55, -0.35, -55], ["lower", 0.5, 0.45, 40]]) {
+    const piece = pieceIcon(type, color);
+    piece.classList.add("ghost", half); // the class cuts it along the diagonal
+    add(piece).animate([
       { transform: "none", opacity: 1 },
-      { transform: `translate(${Math.cos(angle) * far}px, ${Math.sin(angle) * far}px) scale(.5)`, opacity: 0 },
-    ], { delay: SLIDE_MS - 20, duration: 480, easing: "ease-out", fill: "forwards" }).onfinish = () => chip.remove();
+      { transform: `translate(${dx * size * 0.3}px, ${dy * size * 0.3}px) rotate(${turn / 5}deg)`, opacity: 1, offset: 0.25 },
+      { transform: `translate(${dx * size * 0.8}px, ${(dy + 0.3) * size}px) rotate(${turn * 0.7}deg)`, opacity: 1, offset: 0.65 },
+      { transform: `translate(${dx * size}px, ${(dy + 0.8) * size}px) rotate(${turn}deg)`, opacity: 0 },
+    ], { delay: hit, duration: 850, easing: "cubic-bezier(.3, .1, .7, 1)", fill: "both" }).onfinish = () => piece.remove();
+  }
+  const blade = document.createElement("span");
+  blade.className = "blade"; // hidden until its animation starts
+  add(blade).animate([
+    { transform: "rotate(-29deg) translateX(-35%) scaleX(.05)", opacity: 1 },
+    { transform: "rotate(-29deg) scaleX(1)", opacity: 1, offset: 0.35 },
+    { transform: "rotate(-29deg) scaleX(1.1) scaleY(.15)", opacity: 0 },
+  ], { delay: hit - 60, duration: 360, easing: "ease-out", fill: "forwards" }).onfinish = () => blade.remove();
+  // sparks leave from both ends of the cut
+  for (let i = 0; i < 10; i++) {
+    const spark = document.createElement("span");
+    spark.className = "spark";
+    const angle = (-29 + (i % 2) * 180 + (Math.random() - 0.5) * 70) * (Math.PI / 180);
+    const far = size * (0.6 + Math.random() * 0.6);
+    const turned = `rotate(${angle}rad)`;
+    add(spark).animate([
+      { transform: `${turned} translateX(${size * 0.1}px)`, opacity: 1 },
+      { transform: `${turned} translateX(${far}px) scaleX(.2)`, opacity: 0 },
+    ], { delay: hit, duration: 320 + Math.random() * 160, easing: "ease-out", fill: "forwards" }).onfinish = () => spark.remove();
   }
 }
 

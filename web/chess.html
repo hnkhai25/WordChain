@@ -36,6 +36,17 @@
       <label class="field">Quân đen <input id="black-name" maxlength="20" placeholder="Người chơi 2"></label>
     </fieldset>
 
+    <fieldset id="time-field">
+      <legend>Đồng hồ mỗi bên</legend>
+      <div class="choices" role="radiogroup" aria-label="Đồng hồ mỗi bên">
+        <label><input type="radio" name="minutes" value="3"><span>3 phút</span></label>
+        <label><input type="radio" name="minutes" value="5"><span>5 phút</span></label>
+        <label><input type="radio" name="minutes" value="10" checked><span>10 phút</span></label>
+        <label><input type="radio" name="minutes" value="15"><span>15 phút</span></label>
+        <label><input type="radio" name="minutes" value="0"><span>Không giới hạn</span></label>
+      </div>
+    </fieldset>
+
     <fieldset id="online-options" hidden>
       <legend>Phòng chơi</legend>
       <label class="field">Tên của bạn <input id="my-name" maxlength="20"></label>
@@ -53,6 +64,7 @@
     <div id="invite"></div>
     <h2>Người chơi</h2>
     <ul id="members"></ul>
+    <div id="lobby-time"></div>
     <p id="lobby-status" class="note" role="status"></p>
     <div class="row">
       <button class="primary" id="room-start">Bắt đầu</button>
@@ -72,6 +84,7 @@
         <button type="button" id="again" class="primary" hidden>Ván mới (đổi bên)</button>
         <button type="button" id="draw">Xin hòa</button>
         <button type="button" id="resign">Chịu thua</button>
+        <button type="button" id="arrow-mode" aria-pressed="false" title="Bật rồi kéo từ ô này sang ô khác. Chuột phải kéo lúc nào cũng được.">Mũi tên</button>
         <button type="button" id="flip">Xoay bàn</button>
         <button type="button" id="leave">Thoát</button>
       </div>
