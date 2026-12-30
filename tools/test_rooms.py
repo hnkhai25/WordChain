@@ -12,7 +12,7 @@ class RoomsTest(unittest.TestCase):
         self.rooms = Rooms(clock=lambda: self.now)
         self.a = self.rooms.create("  An  ")
         self.code = self.a["code"]
-        self.b = self.rooms.join(self.code, "")
+        self.b = self.rooms.join(self.code, "Bình")
 
     def status(self, call, *args):
         with self.assertRaises(RoomError) as caught:
@@ -30,7 +30,7 @@ class RoomsTest(unittest.TestCase):
         self.assertEqual(sorted(start.pop("order")), [1, 2])
         self.assertEqual(start, {"type": "start", "id": 1, "letters": "ch"})
         self.assertEqual(word, {"type": "word", "id": 1, "word": "cá heo"})
-        self.assertEqual([e["name"] for e in self.events(self.a)[:2]], ["An", "Người chơi 2"])
+        self.assertEqual([e["name"] for e in self.events(self.a)[:2]], ["An", "Bình"])
 
     def test_start_word_chain(self):
         self.rooms.act(self.code, self.a["token"], {"type": "start", "word": " Con  CÁ "})
@@ -53,6 +53,12 @@ class RoomsTest(unittest.TestCase):
         for _ in range(4):
             self.rooms.join(self.code, "x")
         self.assertEqual(self.status(self.rooms.join, self.code, "x"), 409)
+
+    def test_name_is_required(self):
+        for bad in ("", "   ", None, 5):
+            self.assertEqual(self.status(self.rooms.create, bad), 400)
+            self.assertEqual(self.status(self.rooms.join, self.code, bad), 400)
+        self.assertEqual([(r["code"], r["players"]) for r in self.rooms.listing()], [(self.code, 2)])
 
     def assert_closed(self):
         self.assertEqual(self.status(self.events, self.b), 410)

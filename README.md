@@ -16,14 +16,14 @@ Your browser opens http://localhost:8025. Press `Ctrl+C` in the terminal to stop
 ## Two ways to play
 
 - **Two letters (Hai chữ cái):** the game described above.
-- **Word chain (Nối từ):** each word must start with the last syllable of the previous one, so *con cá* can be followed by *cá heo*. The game suggests an opening word, or you type one from the dictionary. A player who cannot continue gives up and the next player gets the same syllable. The computer's levels have the same word limits as below, and the harder levels leave you fewer ways to continue.
+- **Word chain (Nối từ):** each word must start with the last syllable of the previous one, so *con cá* can be followed by *cá heo*. The game suggests an opening word, or you type one from the dictionary. A player who cannot continue gives up and the next player gets the same syllable. Whoever plays a word that no dictionary word can follow wins at once. The computer's levels have the same word limits as below, and the harder levels leave you fewer ways to continue.
 
 Both use the same dictionary and work in every mode below.
 
 ## Game modes
 
 - **Against the computer:** the computer knows up to 6 words on Easy, 15 on Medium, and the whole dictionary on Hard.
-- **Friends on one computer:** 2 to 6 players take turns at the same keyboard. The last player left wins.
+- **Friends on one computer:** 2 to 6 players take turns at the same keyboard. The last player left wins, or whoever uses the last dictionary word the letters allow.
 - **Friends on different devices:** 2 to 6 players join a room and share one game, each on their own screen, with a chat box under the board. Click your own card to send a reaction, or another player's card to throw a tomato (or an egg, a snowball, a flower, a shoe) at them.
 
 You can type the two letters yourself or let the game suggest a pair. Suggestions come from the group you pick, based on how many dictionary words the pair has: easy (200 or more), medium (100–199) or hard (under 100). Only pairs with at least 5 common words are suggested. The group of the current pair is shown during the game. At the end, the game lists the dictionary words nobody used. When you play several games in a row, it also keeps score: the number of games each player has won. The score starts again when the players or the computer's level change, when you reload a local game, or when you leave a room.
@@ -52,7 +52,7 @@ Only step 2 needs an internet connection, and it sends the word being checked to
 ## Playing on different devices
 
 1. On the host computer, run `play-lan.bat` or `python server.py --lan`.
-2. Choose "Bạn bè khác máy" (friends on different devices) and create a room.
+2. Choose "Bạn bè khác máy" (friends on different devices), enter your name (required) and create a room.
 3. Friends open the game and pick your room from the list of open rooms, or use the link shown in the room. They only need a browser. Anyone who joins during a game watches it and plays from the next round.
 4. Once everyone has joined, the host picks the letters and starts the game.
 

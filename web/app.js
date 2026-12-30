@@ -323,13 +323,13 @@ function showResult() {
   scoreboard().add(game); // runs once per game, also while a room is replayed after a reload
   renderScore($("result-score"), game.players);
   const [winner] = game.winners;
-  $("verdict").textContent = game.exhausted ? "Hoà! Đã tìm hết mọi từ."
-    : winner.bot ? "Máy thắng rồi!"
+  $("verdict").textContent = winner.bot ? "Máy thắng rồi!"
     : winner.you ? "Bạn là Vua Tiếng Việt!" : `${winner.name} là Vua Tiếng Việt!`;
   const chained = game.players.reduce((sum, p) => sum + p.score, 0);
   $("summary").textContent = game.chain
     ? `Nối từ · mở đầu “${game.start}” · đã nối ${chained} từ`
     : `Hai chữ cái: ${game.letters.toUpperCase().split("").join(" – ")} · ${groupText(game.letters)}`;
+  if (game.exhausted) $("summary").textContent += " · Từ điển đã hết từ để đáp";
   $("missed-title").textContent = game.chain ? `Có thể nối tiếp “${game.syllable}”` : "Từ bỏ lỡ";
   $("faces").replaceChildren(...game.players.map((p) => {
     const face = el("span", p.out ? "😭" : "😄", "face");
@@ -394,9 +394,16 @@ async function refreshRooms() {
 
 async function enterRoom(code = $("code").value.trim().toUpperCase()) {
   $("room-error").textContent = "";
+  const name = $("my-name").value.trim();
+  if (!name) {
+    $("room-error").textContent = "Hãy nhập tên của bạn trước khi vào phòng.";
+    $("my-name").focus();
+    listShown = null; // redraw so a clicked room button works again
+    return refreshRooms();
+  }
   $("start").disabled = true;
   try {
-    openRoom(await Room.enter(code, $("my-name").value.trim()));
+    openRoom(await Room.enter(code, name));
   } catch (err) {
     $("room-error").textContent = [404, 410].includes(err.status) ? "Không có phòng này, hãy kiểm tra lại mã."
       : err.status === 409 ? "Phòng đã đủ 6 người." : "Không vào được phòng, hãy thử lại.";
@@ -682,6 +689,7 @@ for (const radio of document.querySelectorAll("input[name=mode]")) {
   radio.onchange = () => { updateMode(); refreshRooms(); };
 }
 $("code").oninput = updateMode;
+$("my-name").oninput = () => { $("room-error").textContent = ""; };
 $("setup").onsubmit = (e) => { e.preventDefault(); submitSetup(); };
 $("answer").onsubmit = (e) => { e.preventDefault(); submitWord($("word").value); };
 $("accept").onclick = () => acceptWord(tidy($("word").value));

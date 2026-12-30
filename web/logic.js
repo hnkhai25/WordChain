@@ -144,7 +144,7 @@ export class Game {
 
   // Every word that fits the current turn, used ones included.
   get pool() { return candidates(this.dict, this.letters); }
-  // No word left to find, so the game is a draw.
+  // No word left to answer with: the game ends.
   get complete() { return !this.missed.length; }
 
   get current() { return this.players[this.turn]; }
@@ -187,6 +187,8 @@ export class Game {
     this.current.score++;
     this.record(tidy(input));
     if (this.complete) {
+      // Whoever used the last word wins
+      for (const p of this.players) p.out = p !== this.current;
       this.over = this.exhausted = true;
     } else {
       this.nextTurn();
@@ -231,16 +233,15 @@ export class Scoreboard {
 
   of(player) { return this.wins.get(Scoreboard.keyOf(player)) || 0; }
 
-  // Count a finished game. A draw counts as played but gives nobody a point.
+  // Count a finished game
   add(game) {
     this.played++;
-    if (game.exhausted) return;
     for (const p of game.winners) this.wins.set(Scoreboard.keyOf(p), this.of(p) + 1);
   }
 }
 
 // Word chain: each word starts with the last syllable of the one before it.
-// A dead end is not the end: whoever cannot continue gives up, the next player gets the same syllable.
+// Whoever leaves no dictionary word to continue with wins. A player who gives up passes on the same syllable.
 export class ChainGame extends Game {
   constructor(dict, start, players, random = Math.random) {
     super(dict, "", players, random);
@@ -252,7 +253,6 @@ export class ChainGame extends Game {
   teach() {} // a bot looks up words turn by turn
   get syllable() { return lastSyllable(this.last); }
   get pool() { return followers(this.dict, this.syllable); }
-  get complete() { return false; }
   record(word) { this.last = word; }
 
   mismatch(text) {

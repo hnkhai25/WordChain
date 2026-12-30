@@ -47,6 +47,14 @@ def clean_message(text):
     return " ".join(text.split())[:CHAT_LENGTH] or None
 
 
+def clean_name(name):
+    """A player must give a name. Raises 400 if nothing is left of it."""
+    name = (clean_message(name) or "")[:20].strip()
+    if not name:
+        raise RoomError(400)
+    return name
+
+
 class Rooms:
     def __init__(self, clock=time.monotonic):
         self.clock = clock
@@ -54,6 +62,7 @@ class Rooms:
         self.rooms = {}
 
     def create(self, name):
+        name = clean_name(name)  # before the room exists, so a refused request leaves nothing behind
         with self.lock:
             now = self.clock()
             self.rooms = {c: r for c, r in self.rooms.items() if now - r["seen"] < ROOM_TIMEOUT}
@@ -66,6 +75,7 @@ class Rooms:
             return self._add(code, name)
 
     def join(self, code, name):
+        name = clean_name(name)
         with self.lock:
             room = self._room(code)
             self._drop_silent(room)
@@ -196,8 +206,6 @@ class Rooms:
         room = self.rooms[code]
         player = room["next_id"]
         room["next_id"] += 1
-        name = " ".join(name.split())[:20] if isinstance(name, str) else ""
-        name = name or f"Người chơi {player}"
         token = secrets.token_urlsafe(16)
         room["members"][token] = {"id": player, "name": name, "seen": self.clock()}
         room["events"].append({"type": "join", "id": player, "name": name})

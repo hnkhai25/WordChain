@@ -49,12 +49,12 @@ test("nhiều người: người bí bị bỏ lượt", () => {
   assert.equal(g.current.name, "B");
 });
 
-test("hết từ thì hoà", () => {
+test("hết từ thì người đánh từ cuối thắng", () => {
   const g = new Game(buildDictionary("cá heo\ncơ hội"), "ch", two);
   g.play("cá heo");
   g.play("cơ hội");
   assert.ok(g.over && g.exhausted);
-  assert.equal(g.winners.length, 2);
+  assert.deepEqual(g.winners.map((p) => p.name), ["B"]);
 });
 
 test("máy luôn đánh từ hợp lệ, và cuối cùng cũng bí", () => {
@@ -135,10 +135,8 @@ test("nối từ: tiếng đầu phải trùng tiếng cuối của từ trướ
   assert.match(g.play("con cá"), /đã được dùng/);
   assert.equal(g.play("con hòa"), null);
   assert.equal(g.play("hoà bình"), null); // "hoà" and "hòa" are the same syllable
-  assert.equal(g.over, false); // a dead end does not end the game by itself
-  assert.equal(g.missed.length, 0);
-  g.giveUp();
-  assert.ok(g.over && !g.exhausted);
+  assert.equal(g.missed.length, 0); // nothing can follow "bình"
+  assert.ok(g.over && g.exhausted);
   assert.deepEqual(g.winners.map((p) => p.name), ["A"]);
 });
 
@@ -175,7 +173,7 @@ test("nối từ: từ mở đầu đề xuất luôn nối được", () => {
   }
 });
 
-test("tỉ số: cộng dồn số ván thắng, ván hoà không ai được điểm", () => {
+test("tỉ số: cộng dồn số ván thắng", () => {
   const score = new Scoreboard();
   const seats = [{ name: "A", color: 0 }, { name: "B", color: 1 }];
   const finish = (loser) => {
@@ -188,8 +186,5 @@ test("tỉ số: cộng dồn số ván thắng, ván hoà không ai được đ
   finish(1);
   finish(0);
   assert.equal(score.played, 3);
-  assert.deepEqual(g.players.map((p) => score.of(p)), [2, 1]);
-  score.add({ exhausted: true, winners: g.players });
-  assert.equal(score.played, 4);
   assert.deepEqual(g.players.map((p) => score.of(p)), [2, 1]);
 });
