@@ -14,12 +14,11 @@ const STORAGE_KEY = "muted";
 
 let context;
 let freeAt = 0;
-let muted = localStorage.getItem(STORAGE_KEY) === "1";
 
-export const isMuted = () => muted;
+// Read each time: the other game's page may have changed it
+export const isMuted = () => localStorage.getItem(STORAGE_KEY) === "1";
 
 export function setMuted(value) {
-  muted = value;
   localStorage.setItem(STORAGE_KEY, value ? "1" : "0");
 }
 
@@ -30,7 +29,7 @@ export function unlock() {
 }
 
 export function play(name) {
-  if (muted || context?.state !== "running") return;
+  if (isMuted() || context?.state !== "running") return;
   const { type, volume, notes } = SOUNDS[name];
   const start = Math.max(context.currentTime, freeAt); // queued so two sounds do not overlap
   for (const [frequency, at, length] of notes) {
@@ -71,7 +70,7 @@ function noiseBuffer() {
 
 // Played at once, not queued like play(): it has to match the moment of impact.
 export function playHit(kind) {
-  if (muted || context?.state !== "running") return;
+  if (isMuted() || context?.state !== "running") return;
   for (const [wave, from, to, at, length, volume] of HITS[kind]) {
     const start = context.currentTime + at;
     let source, output, pitch;

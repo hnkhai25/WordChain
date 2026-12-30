@@ -267,7 +267,9 @@ summary { cursor: pointer; font-size: 26px; }
   .react-open { width: 30px; height: 28px; }
 }
 
-/* Switching between the two games, only offered on the first screen */
+/* Switching between the two games, only offered on the first screen. The pages fade into each other. */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; }
 #apps { display: flex; justify-content: center; gap: 20px; margin: -14px 0 28px; }
 #apps a { padding: 4px 18px; font-size: 24px; text-decoration: none; color: var(--ink); background: var(--btn); box-shadow: 0 0 0 4px var(--edge); }
 #apps a[aria-current] { background: var(--sel); color: var(--sel-ink); }

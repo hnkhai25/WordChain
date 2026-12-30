@@ -1,5 +1,6 @@
-// The chess page: two players on one machine, or in a room where everyone else watches.
+// The chess page: two players, on one machine or each on their own in a room.
 import { ChessMatch, Tally, VALUES, other, seatPlayers } from "./chess-logic.js";
+import { SLIDE_MS, cheer, dropIn, flash, hop, knockOut, shake, topple } from "./chess-effects.js";
 import { PIECE_NAMES, pieceIcon } from "./chess-pieces.js";
 import { floatUp } from "./react.js";
 import { Room } from "./room.js";
@@ -81,7 +82,13 @@ function arrange() {
   $("squares").replaceChildren(...order.map((square) => squares.get(square)), $("promotion"));
 }
 
+const kingSquare = (color) => [...squares.keys()].find((square) => {
+  const piece = match.pieceAt(square);
+  return piece?.type === "k" && piece.color === color;
+});
+
 function renderBoard() {
+  const beaten = match.result?.winner ? other(match.result.winner) : null;
   const moves = selected ? match.movesFrom(selected) : [];
   const { last } = match;
   for (const [square, button] of squares) {
@@ -93,7 +100,14 @@ function renderBoard() {
     button.classList.toggle("capture", capture);
     button.classList.toggle("last", last?.from === square || last?.to === square);
     button.classList.toggle("check", match.check && piece?.type === "k" && piece.color === match.turn);
-    button.replaceChildren(...(piece ? [pieceIcon(piece.type, piece.color)] : []));
+    button.classList.toggle("movable", !match.over && piece?.color === match.turn && isMine(match.turn));
+    // redraw only a square that changed, so that pieces in motion are not replaced
+    const drawn = piece ? piece.color + piece.type : "";
+    if ((button.dataset.piece || "") !== drawn) {
+      button.dataset.piece = drawn;
+      button.replaceChildren(...(piece ? [pieceIcon(piece.type, piece.color)] : []));
+    }
+    button.querySelector(".piece:not(.ghost)")?.classList.toggle("fallen", piece?.type === "k" && piece.color === beaten);
     button.setAttribute("aria-label", [square, piece && `${PIECE_NAMES[piece.type]} ${SIDE_NAMES[piece.color]}`,
       target && "đi được"].filter(Boolean).join(", "));
     button.setAttribute("aria-pressed", square === selected);
@@ -221,12 +235,9 @@ function renderButtons() {
   $("again").hidden = !over || (!!room && !host);
   $("again").disabled = !!room && room.members.size < 2;
   $("leave").textContent = room ? "Rời phòng" : "Thoát";
-  const watching = room
-    ? [...room.members].filter(([id]) => id !== seats.w.id && id !== seats.b.id).map(([, name]) => name) : [];
-  $("watching").textContent = [
-    over && room && !host ? `Đang chờ ${room.members.get(room.hostId)} mở ván mới…` : "",
-    watching.length ? `Đang xem: ${watching.join(", ")}` : "",
-  ].filter(Boolean).join(" · ");
+  $("waiting").textContent = !over || !room ? ""
+    : room.members.size < 2 ? "Đang chờ người chơi thứ hai…"
+    : host ? "" : `Đang chờ ${room.members.get(room.hostId)} mở ván mới…`;
 }
 
 function render() {
@@ -247,6 +258,10 @@ function startGame(players) {
   selected = null;
   sending = false;
   closePromotion();
+  for (const button of squares.values()) { // nothing is left over from the last game
+    button.replaceChildren();
+    delete button.dataset.piece;
+  }
   for (const [side, player] of Object.entries(seats)) {
     player.card = el("section");
     player.taken = el("div", null, "taken");
@@ -260,14 +275,31 @@ function startGame(players) {
   arrange();
   $("chat").hidden = !room;
   social.closeReactions();
-  // Spectators have no card, so they send emotions from the chat box
+  // Someone who joined after the game has no card yet, so they send emotions from the chat box
   $("react-toggle").hidden = !!mySide();
   $("error").textContent = "";
   renderSheet();
   render();
   show("play");
   social.scrollChat();
+  if (!replaying) for (const [square, button] of squares) dropIn(button, FILES.indexOf(square[0]));
   if (room && seats.w.you) sfx("turn");
+}
+
+// Animate the move that was just drawn
+function showMove(m) {
+  const to = squares.get(m.to);
+  hop(squares.get(m.from), to, m.piece === "n" ? 0.8 : 0.3);
+  if (m.captured) {
+    const taken = m.flags.includes("e") ? m.to[0] + m.from[1] : m.to; // en passant takes beside the target
+    knockOut(squares.get(taken), m.captured, other(m.color));
+  }
+  if (m.flags.includes("k") || m.flags.includes("q")) { // castling: the rook jumps over
+    const [from, over] = m.flags.includes("k") ? ["h", "f"] : ["a", "d"];
+    hop(squares.get(from + m.from[1]), squares.get(over + m.from[1]), 0.8);
+  }
+  if (m.promotion) flash(to);
+  if (match.check) shake(squares.get(kingSquare(match.turn)));
 }
 
 function afterMove() {
@@ -275,9 +307,15 @@ function afterMove() {
   closePromotion();
   renderSheet();
   render();
+  if (!replaying) showMove(match.last);
   if (match.over) return finish();
-  sfx(match.check ? "check" : match.last.captured ? "capture" : "move");
-  if (room && seats[match.turn].you) sfx("turn");
+  if (replaying) return;
+  const sound = match.check ? "check" : match.last.captured ? "capture" : "move";
+  const yours = room && seats[match.turn].you;
+  setTimeout(() => { // heard as the piece lands
+    play(sound);
+    if (yours) play("turn");
+  }, SLIDE_MS);
 }
 
 // The game has just ended
@@ -291,6 +329,10 @@ function finish() {
   const side = mySide();
   play(result.winner && side && result.winner !== side ? "wrong" : "correct");
   if (result.winner) {
+    topple(squares.get(kingSquare(other(result.winner))));
+    for (const [square, button] of squares) {
+      if (match.pieceAt(square)?.color === result.winner) cheer(button, FILES.indexOf(square[0]));
+    }
     floatUp(seats[result.winner].card, "laugh");
     floatUp(seats[other(result.winner)].card, "cry");
   }
@@ -324,7 +366,7 @@ async function enterRoom(code = $("code").value.trim().toUpperCase()) {
     openRoom(await Room.enter(code, name, "chess"));
   } catch (err) {
     $("room-error").textContent = [404, 410].includes(err.status) ? "Không có phòng này, hãy kiểm tra lại mã."
-      : err.status === 409 ? "Phòng đã đủ 8 người."
+      : err.status === 409 ? "Phòng đã đủ 2 người."
       : err.status === 422 ? "Mã này là phòng đố chữ." : "Không vào được phòng, hãy thử lại.";
     rooms.redraw();
   }
@@ -394,10 +436,9 @@ function showLobby() {
 
 function renderLobby() {
   const isHost = room.hostId === room.id;
-  // the two who have been here longest play, the others watch
-  $("members").replaceChildren(...[...room.members].map(([id, name], i) =>
-    el("li", name + (id === room.id ? " (bạn)" : "") + (id === room.hostId ? " – chủ phòng" : "")
-      + (i < 2 ? "" : " · xem"), `c${room.colors.get(id)}`)));
+  $("members").replaceChildren(...[...room.members].map(([id, name]) =>
+    el("li", name + (id === room.id ? " (bạn)" : "") + (id === room.hostId ? " – chủ phòng" : ""),
+      `c${room.colors.get(id)}`)));
   $("room-start").hidden = !isHost;
   $("room-start").disabled = room.members.size < 2;
   $("lobby-status").textContent = room.members.size < 2 ? "Đang chờ người chơi thứ hai…"
@@ -422,7 +463,7 @@ function applyEvent(event) {
     if (playing && side && match.resign(side, "left")) finish();
   } else if (event.type === "start") {
     if (playing || event.id !== room.hostId || room.members.size < 2) return;
-    const two = [...room.members.keys()].slice(0, 2);
+    const two = [...room.members.keys()]; // a chess room holds no more
     const order = (event.order || []).filter((id) => two.includes(id));
     // the score is between these two, so it starts again with a new opponent
     if (room.seats && !two.every((id) => id === room.seats.w || id === room.seats.b)) room.tally = new Tally();
@@ -440,7 +481,7 @@ function applyEvent(event) {
     if (match.offerDraw(side)) match.over ? finish() : render();
   }
   if (!$("lobby").hidden) renderLobby();
-  else if (match && !$("play").hidden) renderButtons(); // who is watching may have changed
+  else if (match && !$("play").hidden) renderButtons(); // who is in the room may have changed
 }
 
 // ---------- Startup ----------

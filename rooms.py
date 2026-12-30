@@ -13,8 +13,9 @@ import time
 import unicodedata
 
 MAX_MEMBERS = 8
+CHESS_MEMBERS = 2
 MAX_ROOMS = 50
-GAMES = ("words", "chess")  # a room is for one of them
+SEATS = {"words": MAX_MEMBERS, "chess": CHESS_MEMBERS}  # a room is for one of these games
 SQUARE = re.compile("[a-h][1-8]")
 PROMOTIONS = ("q", "r", "b", "n")
 MEMBER_TIMEOUT = 75  # seconds; a background tab may poll only once a minute
@@ -67,7 +68,7 @@ class Rooms:
 
     def create(self, name, game="words"):
         name = clean_name(name)  # before the room exists, so a refused request leaves nothing behind
-        if game not in GAMES:
+        if game not in SEATS:
             raise RoomError(400)
         with self.lock:
             now = self.clock()
@@ -89,7 +90,7 @@ class Rooms:
                 raise RoomError(422)
             self._drop_silent(room)
             room = self._room(code)  # the host was just removed, so the room is closed
-            if len(room["members"]) >= MAX_MEMBERS:
+            if len(room["members"]) >= SEATS[game]:
                 raise RoomError(409)
             return self._add(code, name)
 
@@ -114,9 +115,10 @@ class Rooms:
                 self._drop_silent(room)
                 members = list(room["members"].values())
                 if members:
-                    result.append({"code": code, "game": room.get("game", "words"),
-                                   "host": members[0]["name"], "players": len(members),
-                                   "full": len(members) >= MAX_MEMBERS,
+                    game = room.get("game", "words")
+                    result.append({"code": code, "game": game, "host": members[0]["name"],
+                                   "players": len(members), "max": SEATS[game],
+                                   "full": len(members) >= SEATS[game],
                                    "playing": room["playing"] and len(members) > 1})
             return result
 

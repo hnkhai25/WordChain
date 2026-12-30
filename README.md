@@ -54,7 +54,7 @@ Only step 2 needs an internet connection, and it sends the word being checked to
 The same folder and server also have chess for two people, opened with the "Cờ vua" link on the first screen (or `chess.html`). There is no computer opponent and no clock.
 
 - **On one computer:** the two players take turns with the mouse. "Xoay bàn" turns the board around.
-- **On different devices:** create or join a room as described below. The two who have been in the room longest play, with colors drawn at random; everyone else watches. Chat, reactions and throwing work as in the word game. When a game ends the host can start the next one, with colors swapped. A player who leaves or closes the page during a game loses it.
+- **On different devices:** create or join a room as described below. A chess room holds two people, with colors drawn at random. Chat, reactions and throwing work as in the word game. When a game ends the host can start the next one, with colors swapped. A player who leaves or closes the page during a game loses it.
 
 All the usual rules apply, including castling, en passant and choosing the piece a pawn is promoted to. You can resign, or offer a draw that the other side accepts or turns down by moving. Stalemate, too little material, a position repeated three times and 50 moves without a capture or pawn move end the game as a draw automatically. The score counts one point for a win and half a point each for a draw, and starts again when the opponent changes.
 
@@ -97,6 +97,7 @@ This copies the game to `~/wordchain` on the server and starts it if it is not r
 | `web/chess.html`, `web/chess-app.js`, `web/chess.css` | Chess page |
 | `web/chess-logic.js` | Chess players, results and score on top of the move rules |
 | `web/chess-pieces.js` | Pixel-art chess pieces, drawn in code |
+| `web/chess-effects.js` | How the pieces move, get taken and fall |
 | `web/vendor/chess.js` | Move rules: [chess.js](https://github.com/jhlywa/chess.js) 1.4.0 by Jeff Hlywa, BSD 2-Clause (`chess.js.LICENSE`) |
 | `web/social.js`, `web/ui.js` | Chat, reactions, room list and corner buttons shared by both games |
 | `web/room.js` | Browser side of the rooms |

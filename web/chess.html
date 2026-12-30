@@ -75,7 +75,7 @@
         <button type="button" id="flip">Xoay bàn</button>
         <button type="button" id="leave">Thoát</button>
       </div>
-      <p id="watching" class="note"></p>
+      <p id="waiting" class="note" role="status"></p>
     </div>
     <div id="side">
       <div id="top-player"></div>
@@ -94,5 +94,6 @@
   </section>
 </main>
 <script type="module" src="chess-app.js"></script>
+<script type="speculationrules">{"prerender": [{"where": {"selector_matches": "#apps a:not([aria-current])"}, "eagerness": "moderate"}]}</script>
 </body>
 </html>

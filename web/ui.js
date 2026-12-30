@@ -25,6 +25,13 @@ export function initTools() {
     renderTheme();
   };
   renderTheme();
+
+  // This page may have been loaded ahead of time, before the theme or sound was changed on the other one
+  document.addEventListener("prerenderingchange", () => {
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "dark";
+    renderTheme();
+    renderMute();
+  }, { once: true });
 }
 
 // The open rooms of one game, refreshed every 3 seconds while visible() says so.
@@ -37,7 +44,7 @@ export function roomList({ game, visible, onPick }) {
     shown = data;
     const items = rooms.map((r) => {
       const info = el("div", `Phòng của ${r.host}`);
-      info.append(el("small", `${r.code} · ${r.players}/8 người · ${r.playing ? "đang chơi" : "đang chờ"}`));
+      info.append(el("small", `${r.code} · ${r.players}/${r.max || 8} người · ${r.playing ? "đang chơi" : "đang chờ"}`));
       const button = el("button", r.full ? "Đầy" : r.playing ? "Vào xem" : "Vào");
       button.type = "button";
       button.disabled = r.full;

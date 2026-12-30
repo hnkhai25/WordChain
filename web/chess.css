@@ -6,7 +6,7 @@ main:has(#play:not([hidden])) h1 { font-size: 40px; margin-bottom: 24px; }
 #status { margin: 0 0 14px; min-height: 1.3em; text-align: center; font-size: 30px; line-height: 1.15; color: var(--player, var(--ink)); overflow-wrap: anywhere; }
 #score { margin-bottom: 6px; font-size: 22px; }
 #board .note { text-align: center; margin: 10px 0 0; }
-#watching:empty { display: none; }
+#waiting:empty { display: none; }
 #board > .row { gap: 14px; margin-top: 16px; justify-content: center; }
 #board > .row button { padding: 6px 14px; font-size: 22px; }
 #resign { background: #c62f2a; color: #fff; --top: #f0736a; --bottom: #8e1d1a; }
@@ -21,10 +21,21 @@ main:has(#play:not([hidden])) h1 { font-size: 40px; margin-bottom: 24px; }
 .square:focus-visible { outline: 4px solid var(--mark); outline-offset: -4px; }
 .square.last { background-image: linear-gradient(rgb(255 201 120 / .5), rgb(255 201 120 / .5)); }
 .square.selected { background: #ffc978; }
-.square.check { background: #e5483b; }
+.square.check { background: #e5483b; animation: alarm .55s ease-in-out infinite alternate; }
+@keyframes alarm { to { background-color: #ff9d8a; } }
 .square .piece { width: 92%; height: 92%; pointer-events: none; }
+.square .piece { transition: translate .12s, scale .12s; }
+.square.movable:hover .piece { translate: 0 -7%; scale: 1.06; }
+/* The piece picked up floats above its square */
+.square.selected .piece { animation: held .5s ease-in-out infinite alternate; filter: drop-shadow(0 6px 0 rgb(16 23 70 / .35)); }
+@keyframes held { from { translate: 0 -7%; scale: 1.08; } to { translate: 0 -14%; scale: 1.13; } }
+.square .piece.moving { position: relative; z-index: 2; filter: drop-shadow(0 5px 0 rgb(16 23 70 / .3)); }
+.square .piece.ghost { position: absolute; left: 4%; top: 4%; z-index: 1; }
+.square .piece.fallen { transform: rotate(90deg); }
+.chip { position: absolute; z-index: 3; left: 45%; top: 45%; width: 10%; height: 10%; opacity: 0; pointer-events: none; }
 /* the dot and the ring leave ::before and ::after free for the coordinates */
-.square.target { background-image: linear-gradient(rgb(28 47 94 / .5), rgb(28 47 94 / .5)); background-size: 26% 26%; background-position: center; background-repeat: no-repeat; }
+.square.target { background-image: linear-gradient(rgb(28 47 94 / .5), rgb(28 47 94 / .5)); background-size: 26% 26%; background-position: center; background-repeat: no-repeat; animation: dot .16s ease-out; }
+@keyframes dot { from { background-size: 0 0; } }
 .square.capture { box-shadow: inset 0 0 0 5px #c62f2a; }
 .square::before, .square::after { position: absolute; line-height: 1; font-size: 16px; color: #16234d; }
 .square::before { content: attr(data-rank); left: 2px; top: 1px; }
@@ -33,6 +44,11 @@ main:has(#play:not([hidden])) h1 { font-size: 40px; margin-bottom: 24px; }
 #promotion { position: absolute; z-index: 2; inset: 0; display: flex; justify-content: center; align-items: center; gap: 18px; background: rgb(12 17 46 / .6); }
 #promotion button { width: 20%; aspect-ratio: 1; padding: 6px; }
 #promotion .piece { width: 100%; height: 100%; }
+#promotion button { animation: pop .22s ease-out backwards; }
+#promotion button:nth-child(2) { animation-delay: .05s; }
+#promotion button:nth-child(3) { animation-delay: .1s; }
+#promotion button:nth-child(4) { animation-delay: .15s; }
+@keyframes pop { from { scale: 0; } 70% { scale: 1.15; } }
 
 #side { grid-area: side; display: grid; gap: 20px; }
 .player h2 small { margin-left: auto; font-size: 22px; color: var(--muted); }

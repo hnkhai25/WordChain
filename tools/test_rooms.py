@@ -136,7 +136,7 @@ class RoomsTest(unittest.TestCase):
         def act(who, **action):
             self.rooms.act(self.code, who["token"], action)
 
-        entry = {"code": self.code, "game": "words", "host": "An", "players": 2, "full": False, "playing": False}
+        entry = {"code": self.code, "game": "words", "max": MAX_MEMBERS, "host": "An", "players": 2, "full": False, "playing": False}
         self.assertEqual(self.rooms.listing(), [entry])
         act(self.b, type="start", letters="ch")  # not the host
         self.assertFalse(self.rooms.listing()[0]["playing"])
@@ -173,7 +173,9 @@ class RoomsTest(unittest.TestCase):
         code = a["code"]
         self.assertEqual(self.status(self.rooms.join, code, "Bình"), 422)  # from the word game
         b = self.rooms.join(code, "Bình", "chess")
-        self.assertEqual(self.rooms.listing()[0]["game"], "chess")
+        self.assertEqual(self.status(self.rooms.join, code, "Cường", "chess"), 409)  # two players only
+        entry = self.rooms.listing()[0]
+        self.assertEqual((entry["game"], entry["max"], entry["full"]), ("chess", 2, True))
         self.rooms.act(code, a["token"], {"type": "start"})
         self.rooms.act(code, a["token"], {"type": "move", "from": "e2", "to": "e4", "promotion": "k"})
         self.rooms.act(code, b["token"], {"type": "draw"})
