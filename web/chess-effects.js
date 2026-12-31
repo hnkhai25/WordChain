@@ -2,23 +2,21 @@
 // and use the translate and scale properties where two effects may run on one piece.
 import { pieceIcon } from "./chess-pieces.js";
 
-export const SLIDE_MS = 300; // how long a piece takes to land
+export const SLIDE_MS = 190; // how long a piece takes to land
 
 const pieceOn = (square) => square.querySelector(".piece:not(.ghost)");
 
-// Carry the piece now standing on `to` over from `from`: up in an arc, down with a small squash
+// Carry the piece now standing on `to` over from `from`. It leaves at once and eases into place.
 export function hop(from, to, height) {
   const piece = pieceOn(to);
   const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
   const dx = a.left - b.left, dy = a.top - b.top;
   piece.classList.add("moving");
   piece.animate([
-    { transform: `translate(${dx}px, ${dy}px) scale(1)`, easing: "cubic-bezier(.5, 0, .8, .8)" },
-    { transform: `translate(${dx / 2}px, ${dy / 2 - a.height * height}px) scale(1.25)`, offset: 0.4, easing: "cubic-bezier(.2, .2, .5, 1)" },
-    { transform: "translate(0, 0) scale(1)", offset: 0.78 },
-    { transform: "translate(0, 7%) scale(1.15, .82)", offset: 0.89 },
+    { transform: `translate(${dx}px, ${dy}px) scale(1)` },
+    { transform: `translate(${dx * 0.22}px, ${dy * 0.22 - a.height * height}px) scale(1.12)`, offset: 0.55 },
     { transform: "translate(0, 0) scale(1)" },
-  ], SLIDE_MS / 0.78).onfinish = () => piece.classList.remove("moving");
+  ], { duration: SLIDE_MS, easing: "cubic-bezier(.25, .6, .35, 1)" }).onfinish = () => piece.classList.remove("moving");
 }
 
 // The taken piece is cut in two as the attacker arrives: a blade flashes across, the halves fall apart

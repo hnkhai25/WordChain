@@ -26,6 +26,7 @@ let flipped = false; // black at the bottom
 let selected = null; // square of the piece picked up
 let promoting = null; // { from, to } while the pawn's new piece is being chosen
 let sending = false; // waiting for the server to take a move
+let shown = null; // that move, already animated before the server answered
 let localTally = new Tally(), localNames = "", localSeats = null;
 let warned = 0; // the last second a low clock ticked for
 let flagSent = 0; // when the room was last told that a clock ran out
@@ -97,10 +98,20 @@ const kingSquare = (color) => [...squares.keys()].find((square) => {
   return piece?.type === "k" && piece.color === color;
 });
 
+// Redraw only a square that changed, so that pieces in motion are not replaced
+function drawPiece(square, type, color) {
+  const button = squares.get(square);
+  const drawn = type ? color + type : "";
+  if ((button.dataset.piece || "") === drawn) return;
+  button.dataset.piece = drawn;
+  button.replaceChildren(...(type ? [pieceIcon(type, color)] : []));
+}
+
 function renderBoard() {
   const beaten = match.result?.winner ? other(match.result.winner) : null;
   const moves = selected ? match.movesFrom(selected) : [];
-  const { last } = match;
+  const { last, turn, over, check } = match;
+  const movable = !over && isMine(turn);
   for (const [square, button] of squares) {
     const piece = match.pieceAt(square);
     const target = moves.some((m) => m.to === square);
@@ -109,14 +120,9 @@ function renderBoard() {
     button.classList.toggle("target", target && !capture);
     button.classList.toggle("capture", capture);
     button.classList.toggle("last", last?.from === square || last?.to === square);
-    button.classList.toggle("check", match.check && piece?.type === "k" && piece.color === match.turn);
-    button.classList.toggle("movable", !match.over && piece?.color === match.turn && isMine(match.turn));
-    // redraw only a square that changed, so that pieces in motion are not replaced
-    const drawn = piece ? piece.color + piece.type : "";
-    if ((button.dataset.piece || "") !== drawn) {
-      button.dataset.piece = drawn;
-      button.replaceChildren(...(piece ? [pieceIcon(piece.type, piece.color)] : []));
-    }
+    button.classList.toggle("check", check && piece?.type === "k" && piece.color === turn);
+    button.classList.toggle("movable", movable && piece?.color === turn);
+    drawPiece(square, piece?.type, piece?.color);
     button.querySelector(".piece:not(.ghost)")?.classList.toggle("fallen", piece?.type === "k" && piece.color === beaten);
     button.setAttribute("aria-label", [square, piece && `${PIECE_NAMES[piece.type]} ${SIDE_NAMES[piece.color]}`,
       target && "đi được"].filter(Boolean).join(", "));
@@ -165,8 +171,27 @@ async function submitMove(from, to, promotion) {
     return;
   }
   renderBoard();
-  sending = true; // the move shows when it comes back from the server
+  const found = match.movesFrom(from).find((m) => m.to === to && (!m.promotion || m.promotion === promotion));
+  if (!found) return;
+  sending = true; // the move counts once it comes back from the server, but it is shown at once
+  preview(found);
   await send({ type: "move", from, to, promotion });
+}
+
+function preview(m) {
+  shown = m.from + m.to;
+  for (const button of squares.values()) button.classList.remove("last", "movable");
+  for (const square of [m.from, m.to]) squares.get(square).classList.add("last");
+  drawPiece(m.from);
+  if (m.flags.includes("e")) drawPiece(m.to[0] + m.from[1]);
+  drawPiece(m.to, m.promotion || m.piece, m.color);
+  const rook = castlingRook(m);
+  if (rook) {
+    drawPiece(rook.from);
+    drawPiece(rook.to, "r", m.color);
+  }
+  showMove(m);
+  landingSound(m);
 }
 
 async function send(action) {
@@ -177,6 +202,10 @@ async function send(action) {
   } catch {
     if (room !== sender) return;
     sending = false;
+    if (shown) {
+      shown = null;
+      renderBoard(); // put the piece back
+    }
     $("error").textContent = "Không gửi được, hãy thử lại.";
   }
 }
@@ -309,6 +338,7 @@ function startGame(players, time) {
   seats = players;
   selected = null;
   sending = false;
+  shown = null;
   closePromotion();
   for (const button of squares.values()) { // nothing is left over from the last game
     button.replaceChildren();
@@ -341,37 +371,49 @@ function startGame(players, time) {
   if (room && seats.w.you) sfx("turn");
 }
 
+function castlingRook(m) {
+  if (!m.flags.includes("k") && !m.flags.includes("q")) return null;
+  const [from, to] = m.flags.includes("k") ? ["h", "f"] : ["a", "d"];
+  return { from: from + m.from[1], to: to + m.from[1] };
+}
+
+// Heard as the piece lands
+function landingSound(m) {
+  setTimeout(() => (m.captured ? playHit("slash") : play("move")), SLIDE_MS);
+}
+
 // Animate the move that was just drawn
 function showMove(m) {
   const to = squares.get(m.to);
-  hop(squares.get(m.from), to, m.piece === "n" ? 0.8 : 0.3);
+  hop(squares.get(m.from), to, m.piece === "n" ? 0.45 : 0.1);
   if (m.captured) {
     const taken = m.flags.includes("e") ? m.to[0] + m.from[1] : m.to; // en passant takes beside the target
     slash(squares.get(taken), m.captured, other(m.color));
   }
-  if (m.flags.includes("k") || m.flags.includes("q")) { // castling: the rook jumps over
-    const [from, over] = m.flags.includes("k") ? ["h", "f"] : ["a", "d"];
-    hop(squares.get(from + m.from[1]), squares.get(over + m.from[1]), 0.8);
-  }
+  const rook = castlingRook(m);
+  if (rook) hop(squares.get(rook.from), squares.get(rook.to), 0.45);
   if (m.promotion) flash(to);
-  if (match.check) shake(squares.get(kingSquare(match.turn)));
 }
 
 function afterMove() {
   selected = null;
   warned = 0;
   closePromotion();
+  const { last, check } = match;
+  const already = shown === last.from + last.to; // seen when the piece was clicked
+  shown = null;
   renderSheet();
   render();
-  if (!replaying) showMove(match.last);
+  if (!replaying) {
+    if (!already) showMove(last);
+    if (check) shake(squares.get(kingSquare(match.turn)));
+    if (!already) landingSound(last);
+  }
   if (match.over) return finish();
   if (replaying) return;
-  const captured = !!match.last.captured;
-  const sound = match.check ? "check" : captured ? null : "move";
   const yours = room && seats[match.turn].you;
-  setTimeout(() => { // heard as the piece lands
-    if (captured) playHit("slash");
-    if (sound) play(sound);
+  setTimeout(() => {
+    if (check) play("check");
     if (yours) play("turn");
   }, SLIDE_MS);
 }
@@ -435,7 +477,7 @@ function openRoom(newRoom) {
   room = newRoom;
   room.tally = new Tally();
   room.seats = null; // { w: id, b: id } of the last game
-  room.pollMs = 400; // the clock runs while a move waits to be fetched
+  room.pollMs = 250; // the opponent's move shows sooner, and their clock starts sooner
   $("lobby-time").append($("time-field")); // the host can still change the time there
   match = seats = null;
   showLobby();
@@ -603,7 +645,7 @@ document.addEventListener("keydown", (e) => {
   selected = null;
   arrows.clear();
   closePromotion();
-  renderBoard();
+  if (!sending) renderBoard();
 });
 setInterval(tickClocks, 100);
 

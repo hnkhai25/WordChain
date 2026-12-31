@@ -25,6 +25,12 @@ export class ChessMatch {
   // null while the game goes on. A draw has no winner.
   get result() {
     if (this.ended) return this.ended;
+    // looking for mate and draws is slow and asked for often, so it is done once after each move
+    if (this.checked?.moves !== this.moves.length) this.checked = { moves: this.moves.length, result: this.byRules() };
+    return this.checked.result;
+  }
+
+  byRules() {
     const { chess } = this;
     if (chess.isCheckmate()) return { winner: other(chess.turn()), reason: "checkmate" };
     const draw = chess.isStalemate() ? "stalemate"
