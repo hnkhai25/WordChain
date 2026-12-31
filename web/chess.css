@@ -56,6 +56,11 @@ main:has(#play:not([hidden])) h1 { font-size: 32px; margin-bottom: 14px; }
 .arrows .ring { fill: none; stroke: #12a15a; stroke-width: .09; }
 #squares.drawing { cursor: crosshair; touch-action: none; }
 #squares.drawing .square { cursor: crosshair; }
+#squares.erasing { touch-action: manipulation; }
+#squares.erasing .square { cursor: pointer; }
+.arrows .picked .shaft, .arrows .picked.ring { stroke: #e02d3c; }
+.arrows .picked .head { fill: #e02d3c; }
+#arrow-erase[aria-pressed=true] { background: #c62f3c; color: #fff; --top: #ee6a74; --bottom: #8e1b26; }
 #arrow-mode[aria-pressed=true] { background: #12a15a; color: #fff; --top: #4cd08c; --bottom: #0b7640; }
 
 #promotion { position: absolute; z-index: 7; inset: 0; display: flex; justify-content: center; align-items: center; gap: 18px; background: rgb(12 17 46 / .6); }

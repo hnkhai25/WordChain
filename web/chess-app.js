@@ -47,7 +47,14 @@ const mode = () => document.querySelector("input[name=mode]:checked").value;
 const chosenMinutes = () => Number(document.querySelector("input[name=minutes]:checked").value);
 // In a room everyone goes by the server's clock
 const clockNow = () => (room ? room.now() : performance.now() / 1000);
-const arrows = createArrows($("squares"), { flipped: () => flipped });
+const arrows = createArrows($("squares"), {
+  flipped: () => flipped,
+  changed: ({ tool, empty }) => {
+    $("arrow-mode").setAttribute("aria-pressed", tool === "draw");
+    $("arrow-erase").setAttribute("aria-pressed", tool === "erase");
+    $("arrow-erase").disabled = empty;
+  },
+});
 
 function show(id) {
   for (const s of ["setup", "lobby", "play"]) $(s).hidden = s !== id;
@@ -131,7 +138,7 @@ function renderBoard() {
 }
 
 function clickSquare(square) {
-  if (arrows.drawing || match.over || match.pausedBy || sending || promoting || !isMine(match.turn)) return;
+  if (arrows.tool || match.over || match.pausedBy || sending || promoting || !isMine(match.turn)) return;
   if (selected && match.movesFrom(selected).some((m) => m.to === square)) {
     const from = selected;
     selected = null;
@@ -664,7 +671,13 @@ $("room-leave").onclick = () => { if (!closesRoomForOthers() || confirm(HOST_WAR
 addEventListener("pagehide", () => room?.away());
 
 $("flip").onclick = () => { flipped = !flipped; arrange(); renderCards(); };
-$("arrow-mode").onclick = () => $("arrow-mode").setAttribute("aria-pressed", arrows.toggle());
+$("arrow-mode").onclick = () => arrows.use("draw");
+$("arrow-erase").onclick = () => {
+  // a piece left picked up would move on the click that erases the last mark
+  selected = null;
+  arrows.use("erase");
+  if (!sending) renderBoard();
+};
 $("resign").onclick = () => {
   const side = mySide() || match.turn;
   if (!confirm(room ? "Chịu thua ván này?" : `${nameOf(side)} (${SIDE_NAMES[side]}) chịu thua?`)) return;

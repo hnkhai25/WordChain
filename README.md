@@ -54,7 +54,7 @@ Only step 2 needs an internet connection, and it sends the word being checked to
 The same folder and server also have chess for two people, opened with the "Cờ vua" link on the first screen (or `chess.html`). There is no computer opponent.
 
 - **Clock:** each side gets 3, 5, 10 (the default) or 15 minutes, or unlimited time. It runs while that side is to move, and whoever runs out loses (a draw if the other side has only its king left). In a room the host picks the time and the server's clock decides.
-- **Arrows:** to work out moves, drag with the right mouse button from one square to another, or switch on "Mũi tên" and drag (also on touch screens). A right click marks a square, the same stroke again removes it, and a plain click on the board clears them. Only you see your own, except on a shared computer.
+- **Arrows:** to work out moves, drag with the right mouse button from one square to another, or switch on "Mũi tên" and drag (also on touch screens). A right click marks a square, the same stroke again removes it, and a plain click on the board clears them all. To remove just one, switch on "Tẩy" and click it (it turns red under the pointer). Only you see your own, except on a shared computer.
 
 - **On one computer:** the two players take turns with the mouse. "Xoay bàn" turns the board around.
 - **On different devices:** create or join a room as described below. A chess room holds two people, with colors drawn at random. Chat, reactions and throwing work as in the word game. When a game ends the host can start the next one, with colors swapped. A player who leaves or closes the page during a game loses it.
