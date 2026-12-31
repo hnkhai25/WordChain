@@ -111,7 +111,7 @@ function renderBoard() {
   const beaten = match.result?.winner ? other(match.result.winner) : null;
   const moves = selected ? match.movesFrom(selected) : [];
   const { last, turn, over, check } = match;
-  const movable = !over && isMine(turn);
+  const movable = !over && !match.pausedBy && isMine(turn);
   for (const [square, button] of squares) {
     const piece = match.pieceAt(square);
     const target = moves.some((m) => m.to === square);
@@ -131,7 +131,7 @@ function renderBoard() {
 }
 
 function clickSquare(square) {
-  if (arrows.drawing || match.over || sending || promoting || !isMine(match.turn)) return;
+  if (arrows.drawing || match.over || match.pausedBy || sending || promoting || !isMine(match.turn)) return;
   if (selected && match.movesFrom(selected).some((m) => m.to === square)) {
     const from = selected;
     selected = null;
@@ -237,7 +237,11 @@ function statusText() {
   const who = room && seats[turn].you ? `Đến lượt bạn (${SIDE_NAMES[turn]})`
     : `Lượt ${SIDE_NAMES[turn]}: ${nameOf(turn)}`;
   const offer = match.offer ? ` · ${nameOf(match.offer)} xin hòa` : "";
-  return who + (match.check ? " · Chiếu!" : "") + offer;
+  const undo = match.undoFrom ? ` · ${nameOf(match.undoFrom)} xin đi lại` : "";
+  if (match.pausedBy) {
+    return `Tạm dừng${room ? ` (${nameOf(match.pausedBy)})` : ""} · lượt ${SIDE_NAMES[turn]}` + offer + undo;
+  }
+  return who + (match.check ? " · Chiếu!" : "") + offer + undo;
 }
 
 const clockText = (t) => (t < 10 ? t.toFixed(1)
@@ -250,14 +254,15 @@ function renderClocks() {
     clock.hidden = left === null;
     if (left === null) continue;
     clock.textContent = clockText(left);
-    clock.classList.toggle("running", !match.over && side === match.turn);
+    clock.classList.toggle("running", !match.over && !match.pausedBy && side === match.turn);
     clock.classList.toggle("low", left <= 20);
+    clock.classList.toggle("paused", !match.over && !!match.pausedBy);
   }
 }
 
 // Runs the countdown, and ends the game when a clock reaches zero
 function tickClocks() {
-  if (!match?.left || match.over || $("play").hidden) return;
+  if (!match?.left || match.over || match.pausedBy || $("play").hidden) return;
   renderClocks();
   const now = clockNow(), left = match.remaining(match.turn, now);
   if (left > 0) {
@@ -310,6 +315,16 @@ function renderButtons() {
   $("draw").textContent = !room ? "Hòa" : offeredToMe ? "Đồng ý hòa" : match.offer ? "Đã xin hòa" : "Xin hòa";
   $("draw").disabled = !!room && match.offer === side;
   $("draw").classList.toggle("primary", !!offeredToMe);
+  $("pause").hidden = !playing || !match.left;
+  $("pause").textContent = match.pausedBy ? "Tiếp tục" : "Tạm dừng";
+  $("pause").classList.toggle("primary", !!match.pausedBy);
+  const asked = side && match.undoFrom === other(side); // the other player wants a takeback
+  $("undo").hidden = !playing;
+  $("undo").textContent = !room ? "Đi lại" : asked ? "Cho đi lại" : match.undoFrom ? "Đã xin đi lại" : "Xin đi lại";
+  $("undo").disabled = !room ? !match.moves.length : !asked && (match.undoFrom === side || !match.takeback(side));
+  $("undo").classList.toggle("primary", !!asked);
+  $("undo-no").hidden = !playing || !asked;
+  $("squares").classList.toggle("paused", !over && !!match.pausedBy);
   $("again").hidden = !over || (!!room && !host);
   $("again").disabled = !!room && room.members.size < 2;
   $("leave").textContent = room ? "Rời phòng" : "Thoát";
@@ -416,6 +431,25 @@ function afterMove() {
     if (check) play("check");
     if (yours) play("turn");
   }, SLIDE_MS);
+}
+
+// Moves were taken back: slide the pieces home
+function afterUndo(undone) {
+  selected = null;
+  sending = false;
+  shown = null;
+  warned = 0;
+  closePromotion();
+  arrows.clear();
+  renderSheet();
+  render();
+  if (replaying) return;
+  for (const m of undone) {
+    hop(squares.get(m.to), squares.get(m.from), 0.1);
+    const rook = castlingRook(m);
+    if (rook) hop(squares.get(rook.to), squares.get(rook.from), 0.1);
+  }
+  play("move");
 }
 
 // The game has just ended
@@ -580,7 +614,20 @@ function applyEvent(event) {
     if (side === match.turn && match.move(event.from, event.to, event.promotion, event.at)) {
       if (seats[side].you) sending = false;
       afterMove();
+    } else if (seats[side].you) { // it came too late, after a pause or a takeback: put the piece back
+      sending = false;
+      shown = null;
+      render();
     }
+  } else if (playing && side && event.type === "pause") {
+    if (match.pause(side, event.at)) render();
+  } else if (playing && side && event.type === "resume") {
+    if (match.resume(event.at)) render();
+  } else if (playing && side && event.type === "undo") {
+    const undone = event.no ? [] : match.askUndo(side, event.at);
+    if (event.no) match.refuseUndo(side);
+    if (undone.length) afterUndo(undone);
+    else render();
   } else if (playing && side && event.type === "giveup") {
     if (match.resign(side, "resign", event.at)) finish();
   } else if (playing && side && event.type === "draw") {
@@ -630,6 +677,19 @@ $("draw").onclick = () => {
   match.agreeDraw(clockNow());
   finish();
 };
+$("pause").onclick = () => {
+  if (room) return send({ type: match.pausedBy ? "resume" : "pause" });
+  if (match.pausedBy) match.resume(clockNow());
+  else match.pause(match.turn, clockNow());
+  selected = null;
+  closePromotion();
+  render();
+};
+$("undo").onclick = () => {
+  if (room) return send({ type: "undo" });
+  if (match.last) afterUndo(match.undo(match.last.color, clockNow()));
+};
+$("undo-no").onclick = () => send({ type: "undo", no: true });
 $("again").onclick = () => (room ? send(startRoomGame()) : startLocal());
 $("leave").onclick = () => {
   if (room) {

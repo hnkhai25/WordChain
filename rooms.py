@@ -14,6 +14,7 @@ import unicodedata
 
 MAX_MEMBERS = 8
 CHESS_MEMBERS = 2
+CHESS_ONLY = ("move", "draw", "flag", "pause", "resume", "undo")
 MAX_MINUTES = 180  # chess clock of one side, 0 for no limit
 MAX_ROOMS = 50
 SEATS = {"words": MAX_MEMBERS, "chess": CHESS_MEMBERS}  # a room is for one of these games
@@ -148,7 +149,7 @@ class Rooms:
             if kind == "leave" and is_host:
                 return self._close(room)
             chess = room.get("game") == "chess"
-            if kind in (("word",) if chess else ("move", "draw", "flag")):  # belongs to the other game
+            if kind in (("word",) if chess else CHESS_ONLY):  # belongs to the other game
                 raise RoomError(400)
             event = {"type": kind, "id": player}
             if kind == "move":
@@ -208,7 +209,10 @@ class Rooms:
                 event["what"] = what
             elif kind == "leave":
                 del room["members"][token]
-            elif kind not in ("giveup", "draw", "flag"):
+            elif kind == "undo":
+                if action.get("no") is True:  # turning the other player's request down
+                    event["no"] = True
+            elif kind not in ("giveup", "draw", "flag", "pause", "resume"):
                 raise RoomError(400)
             self._log(room, event)
 

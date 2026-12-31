@@ -100,3 +100,61 @@ test("running out of time loses", () => {
   assert.equal(lone.flag(10), true);
   assert.deepEqual(lone.result, { winner: null, reason: "time-material" });
 });
+
+test("a paused clock stands still and nothing moves", () => {
+  const match = new ChessMatch(null, { seconds: 60, now: 0 });
+  assert.equal(match.pause("w", 10), true);
+  assert.equal(match.pause("b", 20), false);
+  assert.equal(match.remaining("w", 500), 50);
+  assert.equal(match.flag(500), false);
+  assert.equal(match.move("e2", "e4", undefined, 500), null);
+  assert.equal(match.resume(500), true);
+  assert.equal(match.remaining("w", 505), 45);
+  assert.ok(match.move("e2", "e4", undefined, 505));
+});
+
+test("taking a move back", () => {
+  const match = new ChessMatch(null, { seconds: 60, now: 0 });
+  assert.equal(match.takeback("w"), 0);
+  match.move("e2", "e4", undefined, 10);
+  assert.deepEqual([match.takeback("w"), match.takeback("b")], [1, 0]);
+  match.move("d7", "d5", undefined, 15);
+  match.move("e4", "d5", undefined, 20);
+  assert.deepEqual([match.takeback("w"), match.takeback("b")], [1, 2]);
+  const [back] = match.undo("w", 30); // black was thinking for 10 seconds, which stay used
+  assert.equal(back.san, "exd5");
+  assert.equal(match.turn, "w");
+  assert.equal(match.pieceAt("d5").color, "b");
+  assert.deepEqual(match.captured, { w: [], b: [] });
+  assert.deepEqual([match.remaining("w", 30), match.remaining("b", 30)], [45, 45]);
+  assert.equal(match.undo("b", 30).length, 1); // black takes d5 back again
+  assert.equal(match.undo("w", 30).length, 1);
+  assert.equal(match.moves.length, 0);
+  assert.equal(match.result, null);
+});
+
+test("a takeback needs the other side to agree", () => {
+  const match = play(new ChessMatch(), "e2e4", "e7e5");
+  assert.deepEqual(match.askUndo("w"), []);
+  assert.equal(match.undoFrom, "w");
+  assert.deepEqual(match.askUndo("w"), []); // asking twice is not agreeing
+  assert.equal(match.refuseUndo("w"), false);
+  assert.equal(match.refuseUndo("b"), true);
+  match.askUndo("w");
+  assert.equal(match.askUndo("b").length, 2); // white's move and the reply to it
+  assert.equal(match.moves.length, 0);
+  play(match, "d2d4");
+  match.askUndo("w");
+  play(match, "d7d5"); // black moves on instead
+  assert.equal(match.undoFrom, null);
+});
+
+test("no takeback once the game is over, and mate is judged anew after one", () => {
+  const match = play(new ChessMatch(), "f2f3", "e7e5", "g2g4");
+  assert.equal(match.result, null);
+  match.undo("w");
+  play(match, "d2d4", "d8h4");
+  assert.equal(match.result, null); // not mate this time
+  const mated = play(new ChessMatch(), "f2f3", "e7e5", "g2g4", "d8h4");
+  assert.deepEqual(mated.undo("b"), []);
+});

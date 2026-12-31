@@ -205,6 +205,15 @@ class RoomsTest(unittest.TestCase):
         self.assertEqual(self.status(self.rooms.act, self.code, self.a["token"], {"type": "flag"}), 400)
         self.assertNotIn("at", self.events(self.a)[0])  # only chess rooms need the time
 
+    def test_pause_and_takeback(self):
+        a = self.rooms.create("An", "chess")
+        for action in ({"type": "pause"}, {"type": "resume"}, {"type": "undo"}, {"type": "undo", "no": True}):
+            self.rooms.act(a["code"], a["token"], action)
+            self.assertEqual(self.status(self.rooms.act, self.code, self.a["token"], action), 400)
+        sent = self.rooms.events(a["code"], a["token"], 1)
+        self.assertEqual([(e["type"], e.get("no", False)) for e in sent],
+                         [("pause", False), ("resume", False), ("undo", False), ("undo", True)])
+
     def test_rooms_of_one_game(self):
         self.assertEqual(self.status(self.rooms.create, "An", "go"), 400)
         self.assertEqual(self.status(self.rooms.join, self.code, "x", "chess"), 422)

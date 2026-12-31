@@ -1,5 +1,5 @@
 // Rules of a two-player chess game. chess.js checks the moves, this adds players, resigning,
-// draw offers, the clock and how the game ended. No DOM here, so it can be tested with node.
+// draw offers, takebacks, the clock with its pauses and how the game ended. No DOM here, so it can be tested with node.
 // Times are in seconds, on whatever clock the caller uses (the server's in a room).
 import { Chess } from "./vendor/chess.js";
 
@@ -15,6 +15,8 @@ export class ChessMatch {
     this.moves = []; // every move made, as chess.js describes it
     this.ended = null; // { winner: "w" | "b" | null, reason }, set by resigning, leaving or agreeing
     this.offer = null; // color that is offering a draw
+    this.undoFrom = null; // color asking to take a move back
+    this.pausedBy = null; // color that stopped the clock
   }
 
   get turn() { return this.chess.turn(); }
@@ -55,7 +57,7 @@ export class ChessMatch {
   // Time left for a side, or null without a time limit
   remaining(color, now) {
     if (!this.left) return null;
-    const running = !this.over && color === this.turn && now != null ? now - this.since : 0;
+    const running = !this.over && !this.pausedBy && color === this.turn && now != null ? now - this.since : 0;
     return Math.max(0, this.left[color] - running);
   }
 
@@ -77,9 +79,57 @@ export class ChessMatch {
     return true;
   }
 
+  // While paused the clock stands still and nothing moves
+  pause(color, now) {
+    if (this.over || this.pausedBy) return false;
+    this.charge(now);
+    this.pausedBy = color;
+    return true;
+  }
+
+  resume(now) {
+    if (this.over || !this.pausedBy) return false;
+    this.pausedBy = null;
+    this.since = now;
+    return true;
+  }
+
+  // How many moves taking back means for a side: its last one and any reply to it, 0 if it has made none
+  takeback(color) {
+    if (this.over) return 0;
+    if (this.last?.color === color) return 1;
+    return this.moves.length > 1 ? 2 : 0;
+  }
+
+  // Take that side's last move back. Time already used stays used. Returns the moves undone, latest first.
+  undo(color, now) {
+    const count = this.takeback(color);
+    if (!count) return [];
+    this.charge(now);
+    const undone = this.moves.splice(-count).reverse();
+    for (let i = 0; i < count; i++) this.chess.undo();
+    this.checked = this.offer = this.undoFrom = null;
+    return undone;
+  }
+
+  // The first call asks to take a move back, the same call from the other side agrees.
+  // Returns the moves undone, latest first.
+  askUndo(color, now) {
+    if (this.undoFrom && this.undoFrom !== color) return this.undo(this.undoFrom, now);
+    if (this.takeback(color)) this.undoFrom = color;
+    return [];
+  }
+
+  // Turn down the other side's request
+  refuseUndo(color) {
+    if (!this.undoFrom || this.undoFrom === color) return false;
+    this.undoFrom = null;
+    return true;
+  }
+
   // Returns the move, or null if it is not allowed
   move(from, to, promotion, now) {
-    if (this.flag(now ?? this.since)) return null;
+    if (this.pausedBy || this.flag(now ?? this.since)) return null;
     const found = this.movesFrom(from).find((m) => m.to === to && (!m.promotion || m.promotion === promotion));
     if (!found) return null;
     const mover = this.turn;
@@ -87,6 +137,7 @@ export class ChessMatch {
     this.chess.move({ from, to, promotion: found.promotion });
     this.moves.push(found);
     if (this.offer && this.offer !== mover) this.offer = null; // moving on turns the offer down
+    this.undoFrom = null; // and so does it with a takeback
     return found;
   }
 

@@ -59,7 +59,9 @@ The same folder and server also have chess for two people, opened with the "Cờ
 - **On one computer:** the two players take turns with the mouse. "Xoay bàn" turns the board around.
 - **On different devices:** create or join a room as described below. A chess room holds two people, with colors drawn at random. Chat, reactions and throwing work as in the word game. When a game ends the host can start the next one, with colors swapped. A player who leaves or closes the page during a game loses it.
 
-All the usual rules apply, including castling, en passant and choosing the piece a pawn is promoted to. You can resign, or offer a draw that the other side accepts or turns down by moving. Stalemate, too little material, a position repeated three times and 50 moves without a capture or pawn move end the game as a draw automatically. The score counts one point for a win and half a point each for a draw, and starts again when the opponent changes.
+All the usual rules apply, including castling, en passant and choosing the piece a pawn is promoted to. You can resign, or offer a draw that the other side accepts or turns down by moving.
+
+"Tạm dừng" (pause) stops the clock and the pieces until either player presses "Tiếp tục". "Đi lại" takes a mistaken move back: on a shared computer at once, in a room only if the other player agrees, along with their reply if they have already made one. Time already used stays used, and nothing can be taken back once the game is over. Stalemate, too little material, a position repeated three times and 50 moves without a capture or pawn move end the game as a draw automatically. The score counts one point for a win and half a point each for a draw, and starts again when the opponent changes.
 
 ## Playing on different devices
 
